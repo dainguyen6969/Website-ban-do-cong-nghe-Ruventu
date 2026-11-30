@@ -242,6 +242,18 @@ public class OrderSaleSnapshotService {
     return result;
   }
 
+  public Optional<Map<Long, PhysicalItem>> physicalForPackageSuggestion(ChiTietDonHang line) {
+    try {
+      return Optional.of(physical(line));
+    } catch (AppException exception) {
+      if (exception.getErrorCode() != ErrorCode.CONFLICT
+          && exception.getErrorCode() != ErrorCode.INVALID_DATA) {
+        throw exception;
+      }
+      return Optional.empty();
+    }
+  }
+
   public List<ChiTietDonHang> saveLines(
       DonHang order, SalesCalculationService.Plan plan, AdminSalesRequest.Base request) {
 
@@ -710,6 +722,22 @@ public class OrderSaleSnapshotService {
         usage.getTrangThaiApDung(),
         data,
         warning);
+  }
+
+  public AdminSalesResponse.OrderTax orderTax(List<ChiTietDonHang> lines) {
+    for (var line : lines) {
+      if (Boolean.TRUE.equals(line.getLaQuaTang())) continue;
+
+      var snapshot = readLine(line);
+      if (snapshot != null
+          && snapshot.taxEnabled() != null
+          && ("DA_BAO_GOM".equals(snapshot.taxMode())
+              || "CHUA_BAO_GOM".equals(snapshot.taxMode()))) {
+        return new AdminSalesResponse.OrderTax(snapshot.taxEnabled(), snapshot.taxMode());
+      }
+    }
+
+    return null;
   }
 
   public AdminDeliveryResponse.ProductData product(ChiTietDonHang line) {

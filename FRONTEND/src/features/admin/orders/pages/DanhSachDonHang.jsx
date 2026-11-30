@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import AdminLink from '../../../../shared/components/ui/AdminLink';
 import { HiOutlineAdjustments, HiOutlineSearch } from 'react-icons/hi';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
 import TablePagination from '../../../../shared/components/ui/TablePagination';
@@ -7,6 +8,10 @@ import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import syncTableHeaderOffset from '../../../../shared/components/ui/syncTableHeaderOffset';
 import { dateTime, getOrders, label, money, orderDisplayStatus } from '../api/orderApi';
 import { subscribeOrderUpdates } from '../api/orderRealtime';
+
+import { hasAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+
 import './DanhSachDonHang.css';
 
 const PAGE_SIZE = 10;
@@ -64,6 +69,10 @@ const selectedLabel = (field, value) =>
 
 export default function DanhSachDonHang() {
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const canViewShipment = hasAdminPermission(access, 'giao_hang', 'xem');
+
   const [params] = useSearchParams();
   const { state: locationState } = useLocation();
   const restored = locationState?.orderListReturn;
@@ -82,7 +91,7 @@ export default function DanhSachDonHang() {
   });
   const [data, setData] = useState({ items: [], pagination: {} });
   const [state, setState] = useState({ loading: true, error: '' });
-  const [revision, setRevision] = useState(0);
+  const [revision, setRevision] = useState(null);
   const loadedRequest = useRef(null);
   const request = useMemo(
     () => ({
@@ -95,13 +104,22 @@ export default function DanhSachDonHang() {
   );
 
   useEffect(() => {
-    return subscribeOrderUpdates(() => setRevision((value) => value + 1));
+    // Subscribe before reading so the first snapshot covers changes up to socket readiness.
+    const fallback = window.setTimeout(() => setRevision(0), 750);
+    const unsubscribe = subscribeOrderUpdates(() => {
+      window.clearTimeout(fallback);
+      setRevision((value) => (value == null ? 0 : value + 1));
+    });
+    return () => {
+      window.clearTimeout(fallback);
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     const refreshVisible = () => {
       if (document.visibilityState === 'visible') {
-        setRevision((value) => value + 1);
+        setRevision((value) => (value == null ? value : value + 1));
       }
     };
 
@@ -116,6 +134,7 @@ export default function DanhSachDonHang() {
   }, []);
 
   useEffect(() => {
+    if (revision == null) return;
     const controller = new AbortController();
     const background = loadedRequest.current === request;
 
@@ -221,8 +240,8 @@ export default function DanhSachDonHang() {
           </p>
         )}
 
-        <div className="order-toolbar__primary">
-          <label className="order-search">
+        <div className="order-toolbar__primary admin-toolbar">
+          <label className="order-search admin-toolbar-search">
             <HiOutlineSearch size={17} />
             <input
               type="search"
@@ -257,7 +276,7 @@ export default function DanhSachDonHang() {
           </button>
         </div>
         {showAdvanced && (
-          <div className="order-toolbar__advanced">
+          <div className="order-toolbar__advanced admin-toolbar">
             {['trang_thai_dong_goi', 'trang_thai_xuat_kho'].map((field) => (
               <Advanced
                 key={field}
@@ -303,11 +322,11 @@ export default function DanhSachDonHang() {
                 }
               />
             </Advanced>
-            <div className="order-filter-actions">
-              <button type="button" className="order-filter-clear" onClick={clear}>
+            <div className="order-filter-actions admin-toolbar-actions">
+              <button type="button" className="order-filter-clear admin-toolbar-button" onClick={clear}>
                 XÓA
               </button>
-              <button type="button" className="order-filter-apply" onClick={apply}>
+              <button type="button" className="order-filter-apply admin-toolbar-button" onClick={apply}>
                 ÁP DỤNG
               </button>
             </div>
@@ -357,9 +376,9 @@ export default function DanhSachDonHang() {
                       {state.loading ? (
                         order.ma_don_hang
                       ) : (
-                        <Link to={detailPath(order.id)} state={detailState}>
+                        <AdminLink to={detailPath(order.id)}>
                           {order.ma_don_hang}
-                        </Link>
+                        </AdminLink>
                       )}
                     </strong>
                     <OrderStateBadge value={order.loai_don_hang} />
@@ -417,7 +436,7 @@ export default function DanhSachDonHang() {
                         XEM CHI TIẾT
                       </button>
 
-                      {Number(order.phieu_giao_hang_gan_nhat_id) > 0 && (
+                      {canViewShipment && Number(order.phieu_giao_hang_gan_nhat_id) > 0 && (
                         <button
                           className="order-detail-button order-shipment-button"
                           type="button"

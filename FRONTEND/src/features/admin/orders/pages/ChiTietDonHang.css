@@ -77,6 +77,39 @@
   gap: 10px;
 }
 
+.admin-order-detail .order-detail-tabs {
+  --w-red: var(--color-brand-red, #e31e24);
+  border-top: 0;
+  padding-inline: 24px;
+}
+
+.admin-order-detail .order-detail-tabs button {
+  min-height: 42px;
+  cursor: pointer;
+  color: #555;
+}
+
+.admin-order-detail .order-detail-tabs button[aria-current='page'] {
+  color: #fff;
+}
+
+.admin-order-detail .order-detail-tabs button:focus-visible {
+  outline: 2px solid var(--w-red);
+  outline-offset: -3px;
+}
+
+@media (max-width: 700px) {
+  .admin-order-detail .order-detail-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-inline: 10px;
+  }
+
+  .admin-order-detail .order-detail-tabs button {
+    flex-shrink: 0;
+  }
+}
+
 .order-action {
   min-height: 38px;
   padding: 0 16px !important;
@@ -615,6 +648,42 @@
   outline: none;
 }
 
+.order-start-delivery--ghn {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.order-start-delivery--ghn > header,
+.order-start-delivery--ghn > footer {
+  flex-shrink: 0;
+}
+
+.order-start-delivery--ghn .order-operation-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.order-ghn-quote {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+
+.order-ghn-quote__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.order-ghn-quote__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .order-export-modal,
 .order-select-serial {
   font-family: var(--font-family-admin, inherit);
@@ -1068,12 +1137,11 @@
   max-width: 260px;
 }
 
-.admin-order-detail .order-detail-hero__actions .order-handover-action > .order-action {
+.admin-order-detail .order-detail-hero__actions .order-handover-action > .admin-page-action-btn {
   align-self: flex-start;
 }
 
-.admin-order-detail .order-products-table .sale-history-warning,
-.admin-order-detail .order-detail-hero__actions .order-handover-warning {
+.admin-order-detail .order-products-table .sale-history-warning {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1083,6 +1151,11 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+.admin-order-detail .order-handover-warning {
+  color: #65521d;
+  line-height: 1.4;
 }
 
 .order-pending-operation {

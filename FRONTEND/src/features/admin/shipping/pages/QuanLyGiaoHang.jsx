@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { HiOutlineRefresh, HiOutlineSearch } from 'react-icons/hi';
+import AdminLink from '../../../../shared/components/ui/AdminLink';
+import { HiOutlineArrowRight, HiOutlineEye, HiOutlineSearch } from 'react-icons/hi';
 
 import { apiRequest } from '../../../../auth/backendAuth';
+
+import { hasAdminPermission, hasSystemAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
 
 import {
   dateTime,
@@ -30,6 +34,7 @@ import {
 } from '../../../../shared/services/mutationUtils';
 
 import './QuanLyGiaoHang.css';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const API = '/api/v1/admin/deliveries';
 const LIST = '/admin/don-hang/quan-ly-giao-hang';
@@ -45,14 +50,51 @@ const STATUSES = [
   'HUY_GIAO_HANG',
 ];
 
+const GHN_STATUS_LABELS = new Map([
+  ['ready_to_pick', 'Đã lên đơn, chờ GHN lấy kiện'],
+  ['picking', 'Tài xế đang tới điểm lấy'],
+  ['money_collect_picking', 'Đang thu tiền tại điểm lấy'],
+  ['picked', 'GHN đã nhận kiện'],
+  ['storing', 'Kiện đang lưu tại kho GHN'],
+  ['sorting', 'Đang phân loại kiện'],
+  ['transporting', 'Đang chuyển kiện giữa các kho'],
+  ['delivering', 'Đang giao tới người nhận'],
+  ['money_collect_delivering', 'Đang thu tiền khi giao'],
+  ['delivered', 'GHN đã giao thành công'],
+  ['delivery_fail', 'Lần giao chưa thành công'],
+  ['waiting_to_return', 'Đợi chuyển trả người gửi'],
+  ['return', 'Đã ghi nhận yêu cầu trả kiện'],
+  ['return_transporting', 'Kiện hoàn đang chuyển kho'],
+  ['return_sorting', 'Đang phân loại kiện hoàn'],
+  ['returning', 'Đang giao trả cho người gửi'],
+  ['return_fail', 'Chưa trả được cho người gửi'],
+  ['returned', 'Người gửi đã nhận kiện hoàn'],
+  ['cancel', 'GHN đã hủy vận đơn'],
+  ['exception', 'Có sự cố cần xử lý'],
+  ['lost', 'Kiện bị thất lạc'],
+  ['damage', 'Kiện bị hư hại'],
+  ['scrap', 'Kiện đã bị tiêu hủy'],
+]);
+
 export default function QuanLyGiaoHang() {
   const { deliveryId } = useParams();
+  const access = useAdminPermissions()?.access;
+  const canViewAll = hasAdminPermission(access, 'giao_hang', 'xem');
+  const scope = canViewAll ? 'all' : 'assigned';
 
-  return deliveryId ? <ShipmentDetail key={deliveryId} id={deliveryId} /> : <ShipmentList />;
+  return deliveryId ? (
+    <ShipmentDetail key={`${scope}:${deliveryId}`} id={deliveryId} />
+  ) : (
+    <ShipmentList key={scope} canViewAll={canViewAll} />
+  );
 }
 
-function ShipmentList() {
+function ShipmentList({ canViewAll }) {
   const navigate = useNavigate();
+  const access = useAdminPermissions()?.access;
+  const canViewOrders = hasAdminPermission(access, 'don_hang', 'xem');
+  const canViewPartners = hasAdminPermission(access, 'doi_tac_van_chuyen', 'xem');
+
   const [params] = useSearchParams();
   const PAGE_SIZE = 20;
 
@@ -80,13 +122,8 @@ function ShipmentList() {
   });
 
   useEffect(() => {
+    if (!canViewAll) return;
     const controller = new AbortController();
-
-    setPartners((current) => ({
-      ...current,
-      loading: true,
-      error: '',
-    }));
 
     async function loadPartners() {
       const items = [];
@@ -129,7 +166,7 @@ function ShipmentList() {
     });
 
     return () => controller.abort();
-  }, [revision]);
+  }, [canViewAll, revision]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -156,7 +193,7 @@ function ShipmentList() {
         params.set('trang_thai_giao_hang', status);
       }
 
-      if (partnerId) {
+      if (canViewAll && partnerId) {
         params.set('doi_tac_van_chuyen_id', partnerId);
       }
 
@@ -198,7 +235,7 @@ function ShipmentList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [keyword, status, partnerId, page, revision]);
+  }, [keyword, status, partnerId, page, revision, canViewAll]);
 
   const total = Number(state.pagination?.total_elements) || 0;
 
@@ -209,10 +246,13 @@ function ShipmentList() {
   return (
     <section
       className="delivery-page delivery-list-page admin-list-page"
-      aria-label="Quản lý giao hàng"
+      aria-labelledby="delivery-list-heading"
       aria-busy={state.loading}
     >
-      <div className="delivery-toolbar">
+      <h1 id="delivery-list-heading" className="delivery-list-heading">
+        Quản lý giao hàng
+      </h1>
+      <div className="delivery-toolbar admin-toolbar">
         <label className="delivery-search">
           <HiOutlineSearch size={16} aria-hidden="true" />
 
@@ -247,43 +287,40 @@ function ShipmentList() {
           ))}
         </FilterDropdown>
 
-        <FilterDropdown
-          aria-label="Đối tác vận chuyển"
-          value={partnerId}
-          disabled={partners.loading}
-          onChange={(event) => {
-            setPartnerId(event.target.value);
-            setPage(1);
-          }}
-          selectedDark
-        >
-          <option value="">{partners.loading ? 'Đang tải đối tác...' : 'Tất cả đối tác'}</option>
+        {canViewAll && (
+          <FilterDropdown
+            aria-label="Đối tác vận chuyển"
+            value={partnerId}
+            disabled={partners.loading}
+            onChange={(event) => {
+              setPartnerId(event.target.value);
+              setPage(1);
+            }}
+            selectedDark
+          >
+            <option value="">{partners.loading ? 'Đang tải đối tác...' : 'Tất cả đối tác'}</option>
 
-          {partners.items.map((partner) => (
-            <option key={partner.id} value={String(partner.id)}>
-              {partner.ten_doi_tac}
-              {Number(partner.trang_thai) === 0 ? ' (Ngừng hoạt động)' : ''}
-            </option>
-          ))}
-        </FilterDropdown>
+            {partners.items.map((partner) => (
+              <option key={partner.id} value={String(partner.id)}>
+                {partner.ten_doi_tac}
+                {Number(partner.trang_thai) === 0 ? ' (Ngừng hoạt động)' : ''}
+              </option>
+            ))}
+          </FilterDropdown>
+        )}
 
-        <span className="delivery-count" aria-live="polite">
-          {state.loading || state.error ? '—' : total} PHIẾU
-        </span>
-
-        <button
-          type="button"
-          className="delivery-list-refresh"
+        <AdminPageAction compact
+          icon="reload"
           aria-label="Tải lại danh sách giao hàng"
           title="Tải lại"
-          disabled={state.loading || partners.loading}
+          disabled={state.loading || (canViewAll && partners.loading)}
           onClick={reload}
         >
-          <HiOutlineRefresh size={16} aria-hidden="true" />
-        </button>
+          TẢI LẠI
+        </AdminPageAction>
       </div>
 
-      {partners.error && (
+      {canViewAll && partners.error && (
         <p className="delivery-list-error" role="alert">
           Không tải được bộ lọc đối tác: {partners.error}
         </p>
@@ -308,45 +345,41 @@ function ShipmentList() {
             aria-busy={state.loading}
           >
             <colgroup>
-              {Array.from({ length: 13 }, (_, index) => (
+              {Array.from({ length: 9 }, (_, index) => (
                 <col key={index} />
               ))}
             </colgroup>
 
             <thead>
               <tr>
-                <th>MÃ PHIẾU</th>
-                <th>MÃ VẬN ĐƠN</th>
-                <th>MÃ ĐƠN HÀNG</th>
-                <th>ĐÓNG GÓI</th>
-                <th>TRẠNG THÁI GIAO</th>
-                <th>ĐỐI TÁC</th>
-                <th>COD</th>
-                <th>PHÍ ĐỐI TÁC</th>
-                <th>NGƯỜI NHẬN</th>
-                <th>SĐT</th>
-                <th>ĐỊA CHỈ</th>
-                <th>CẬP NHẬT</th>
-                <th>THAO TÁC</th>
+                <th scope="col">MÃ VẬN ĐƠN</th>
+                <th scope="col">MÃ ĐƠN HÀNG</th>
+                <th scope="col">TIẾN ĐỘ</th>
+                <th scope="col">ĐỐI TÁC</th>
+                <th scope="col">COD</th>
+                <th scope="col">PHÍ ĐỐI TÁC</th>
+                <th scope="col">NGƯỜI NHẬN</th>
+                <th scope="col">CẬP NHẬT</th>
+                <th scope="col">THAO TÁC</th>
               </tr>
             </thead>
 
             <tbody>
               {state.loading && !state.items.length ? (
                 <tr>
-                  <td colSpan={13} className="delivery-list-empty">
+                  <td colSpan={9} className="delivery-list-empty">
                     Đang tải phiếu giao hàng...
                   </td>
                 </tr>
               ) : state.error ? (
                 <tr>
-                  <td colSpan={13} className="delivery-list-empty">
+                  <td colSpan={9} className="delivery-list-empty">
                     Không thể tải danh sách. Nhấn nút tải lại để thử lại.
                   </td>
                 </tr>
               ) : state.items.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="delivery-list-empty">
+                  <td colSpan={9} className="delivery-list-empty">
                     Không tìm thấy phiếu giao hàng phù hợp.
                   </td>
                 </tr>
@@ -358,45 +391,43 @@ function ShipmentList() {
                   return (
                     <tr key={item.id}>
                       <td>
-                        <strong
-                          className="delivery-list-code delivery-list-ellipsis"
+                        {item.ma_van_don ? (
+                          <strong className="delivery-tracking-code">{item.ma_van_don}</strong>
+                        ) : (
+                          <span className="delivery-muted">Chưa có mã</span>
+                        )}
+                      </td>
+
+                      <td>
+                        {canViewOrders ? (
+                          <AdminLink
+                            variant="plain"
+                            className="delivery-order-link"
+                            to={`/admin/don-hang/danh-sach-don-hang/${item.don_hang_id}`}
+                          >
+                            <span>{item.ma_don_hang}</span>
+                            <HiOutlineArrowRight size={14} aria-hidden="true" />
+                          </AdminLink>
+                        ) : (
+                          <strong>{item.ma_don_hang}</strong>
+                        )}
+                        <small
+                          className="delivery-list-meta delivery-list-ellipsis"
                           title={item.ma_phieu_giao_hang}
                         >
-                          {item.ma_phieu_giao_hang}
-                        </strong>
+                          Phiếu {item.ma_phieu_giao_hang}
+                        </small>
                       </td>
 
                       <td>
-                        <span
-                          className="delivery-list-code delivery-list-ellipsis"
-                          title={item.ma_van_don || ''}
-                        >
-                          {item.ma_van_don || '—'}
-                        </span>
+                        <div className="delivery-progress">
+                          <ShipmentBadge value={item.trang_thai_giao_hang} />
+                          <OrderStateBadge value={item.trang_thai_dong_goi} />
+                        </div>
                       </td>
 
                       <td>
-                        <a
-                          href={`/admin/don-hang/danh-sach-don-hang/${item.don_hang_id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="delivery-link delivery-list-ellipsis"
-                          title={item.ma_don_hang}
-                        >
-                          {item.ma_don_hang}
-                        </a>
-                      </td>
-
-                      <td>
-                        <OrderStateBadge value={item.trang_thai_dong_goi} />
-                      </td>
-
-                      <td>
-                        <ShipmentBadge value={item.trang_thai_giao_hang} />
-                      </td>
-
-                      <td>
-                        {partner?.id ? (
+                        {canViewPartners && partner?.id ? (
                           <button
                             type="button"
                             className="delivery-partner-link"
@@ -413,7 +444,7 @@ function ShipmentList() {
                             <small>{partner.ma_doi_tac}</small>
                           </button>
                         ) : (
-                          <span className="delivery-muted">—</span>
+                          <span className="delivery-muted">{partner?.ten_doi_tac || '—'}</span>
                         )}
                       </td>
 
@@ -432,20 +463,18 @@ function ShipmentList() {
                       </td>
 
                       <td>
-                        <span className="delivery-list-ellipsis" title={item.ten_nguoi_nhan || ''}>
-                          {item.ten_nguoi_nhan || '—'}
-                        </span>
-                      </td>
-
-                      <td className="delivery-list-phone">{item.sdt_nguoi_nhan || '—'}</td>
-
-                      <td>
-                        <span
-                          className="delivery-list-address delivery-list-ellipsis"
-                          title={item.dia_chi_giao_hang || ''}
-                        >
-                          {item.dia_chi_giao_hang || '—'}
-                        </span>
+                        <strong className="delivery-recipient">{item.ten_nguoi_nhan || '—'}</strong>
+                        {item.sdt_nguoi_nhan && (
+                          <small className="delivery-list-meta">{item.sdt_nguoi_nhan}</small>
+                        )}
+                        {item.dia_chi_giao_hang && (
+                          <small
+                            className="delivery-list-meta delivery-list-ellipsis"
+                            title={item.dia_chi_giao_hang}
+                          >
+                            {item.dia_chi_giao_hang}
+                          </small>
+                        )}
                       </td>
 
                       <td className="delivery-list-updated">
@@ -453,13 +482,13 @@ function ShipmentList() {
                       </td>
 
                       <td>
-                        <button
-                          type="button"
+                        <AdminLink
                           className="delivery-detail-btn"
-                          onClick={() => navigate(`${LIST}/${encodeURIComponent(item.id)}`)}
+                          to={`${LIST}/${encodeURIComponent(item.id)}`}
                         >
-                          XEM CHI TIẾT
-                        </button>
+                          <HiOutlineEye size={15} aria-hidden="true" />
+                          Chi tiết
+                        </AdminLink>
                       </td>
                     </tr>
                   );
@@ -473,13 +502,14 @@ function ShipmentList() {
           <div
             className="delivery-status-counts"
             role="group"
-            aria-label="Số lượng phiếu theo trạng thái"
+            aria-label="Lọc theo trạng thái giao hàng"
           >
+            <strong className="delivery-status-caption">Trạng thái</strong>
             {STATUSES.map((value) => (
               <button
                 key={value}
                 type="button"
-                className={`delivery-status-count${status === value ? ' is-selected' : ''}`}
+                className={`delivery-status-count delivery-badge--${value}`}
                 aria-pressed={status === value}
                 disabled={state.loading}
                 onClick={() => {
@@ -505,7 +535,6 @@ function ShipmentList() {
               totalItems={total}
               onPageChange={setPage}
               idPrefix="deliveries"
-              showSummary={false}
             />
           </fieldset>
         </footer>
@@ -516,6 +545,21 @@ function ShipmentList() {
 
 function ShipmentDetail({ id }) {
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const canViewOrders = hasAdminPermission(access, 'don_hang', 'xem');
+  const canViewPartners = hasAdminPermission(access, 'doi_tac_van_chuyen', 'xem');
+  const canEditDelivery =
+    hasAdminPermission(access, 'giao_hang', 'xem') &&
+    hasAdminPermission(access, 'giao_hang', 'sua');
+
+  const canReportDelivery =
+    canEditDelivery ||
+    (hasAdminPermission(access, 'giao_hang_duoc_phan_cong', 'xem') &&
+      hasAdminPermission(access, 'giao_hang_duoc_phan_cong', 'sua'));
+
+  const canReceiveReturned = hasSystemAdminPermission(access, 'giao_hang', 'sua');
+
   const operationBusy = useRef(false);
   const mounted = useRef(true);
   const deliveryAttempt = useRef(null);
@@ -574,11 +618,31 @@ function ShipmentDetail({ id }) {
     return () => controller.abort();
   }, [id, revision]);
 
+  function canOpenDeliveryAction(kind) {
+    if (kind === 'return') return canReceiveReturned;
+    return ['transit', 'success', 'failure'].includes(kind) ? canReportDelivery : canEditDelivery;
+  }
+
+  function canSendDeliveryAction(suffix, body) {
+    if (suffix === 'return-receipt') return canReceiveReturned;
+    if (
+      suffix === 'status' &&
+      ['DANG_GIAO', 'GIAO_THANH_CONG', 'GIAO_THAT_BAI'].includes(body?.trang_thai_giao_hang)
+    ) {
+      return canReportDelivery;
+    }
+    return canEditDelivery;
+  }
+
   const open = (kind) => {
-    if (operationBusy.current || loading || deliveryAttempt.current) {
+    if (
+      !canOpenDeliveryAction(kind) ||
+      operationBusy.current ||
+      loading ||
+      deliveryAttempt.current
+    ) {
       return;
     }
-
     setOperationError('');
     setNotice('');
     setModal(kind);
@@ -592,7 +656,7 @@ function ShipmentDetail({ id }) {
   };
 
   const save = async (method, suffix, body, message) => {
-    if (operationBusy.current) return;
+    if (!canSendDeliveryAction(suffix, body) || operationBusy.current) return;
 
     operationBusy.current = true;
     setBusy(true);
@@ -695,7 +759,7 @@ function ShipmentDetail({ id }) {
   const partner = delivery.doi_tac_van_chuyen || {};
   const totals = delivery.tong_tien || {};
   const status = delivery.trang_thai_giao_hang;
-  const locked = busy || loading;
+  const locked = !canEditDelivery || busy || loading;
   const waitingCod = isWaitingCodSettlement(order, delivery);
 
   const openOrder =
@@ -740,14 +804,9 @@ function ShipmentDetail({ id }) {
           <h1 className="delivery-detail-code">{delivery.ma_phieu_giao_hang}</h1>
         </div>
 
-        <button
-          type="button"
-          className="delivery-back"
-          disabled={busy}
-          onClick={() => navigate(LIST)}
-        >
-          ← QUAY LẠI
-        </button>
+        <AdminPageAction icon="back" disabled={busy} onClick={() => navigate(LIST)}>
+          QUAY LẠI
+        </AdminPageAction>
       </header>
 
       <div className="delivery-detail-inner">
@@ -755,7 +814,17 @@ function ShipmentDetail({ id }) {
           <div className="delivery-feedback is-warning" role="status">
             <span>Chưa xác định được kết quả. Dữ liệu đang được giữ nguyên để thử lại.</span>
 
-            <button type="button" disabled={busy} onClick={retryDeliveryOperation}>
+            <button
+              type="button"
+              disabled={
+                busy ||
+                !canSendDeliveryAction(
+                  deliveryAttempt.current.body.suffix,
+                  deliveryAttempt.current.body.body
+                )
+              }
+              onClick={retryDeliveryOperation}
+            >
               THỬ LẠI YÊU CẦU CŨ
             </button>
           </div>
@@ -787,15 +856,14 @@ function ShipmentDetail({ id }) {
               {money(delivery.tien_thu_ho_cod)}. Đơn hàng chưa hoàn thành.
             </span>
 
-            <a
-              href={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={locked ? 'delivery-link--disabled' : ''}
-              style={locked ? { pointerEvents: 'none', opacity: 0.55 } : undefined}
-            >
-              MỞ ĐƠN HÀNG
-            </a>
+            {canViewOrders && order.id && !locked && (
+              <AdminLink
+                variant="plain"
+                to={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
+              >
+                MỞ ĐƠN HÀNG
+              </AdminLink>
+            )}
           </div>
         )}
 
@@ -860,14 +928,17 @@ function ShipmentDetail({ id }) {
                   {recipient.dia_chi_giao_hang || '—'}
                 </ShipmentInfo>
                 <ShipmentInfo title="MÃ ĐƠN HÀNG">
-                  <a
-                    href={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                {canViewOrders && order.id ? (
+                  <AdminLink
+                    variant="plain"
                     className="delivery-link"
+                    to={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
                   >
-                    {order.ma_don_hang}
-                  </a>
+                    {order.ma_don_hang || '—'}
+                  </AdminLink>
+                ) : (
+                  order.ma_don_hang || '—'
+                )}
                 </ShipmentInfo>
                 <ShipmentInfo title="CẬP NHẬT CUỐI">
                   {dateTime(delivery.ngay_cap_nhat)}
@@ -950,7 +1021,7 @@ function ShipmentDetail({ id }) {
             <ShipmentPanel title="THÔNG TIN VẬN CHUYỂN">
               <dl className="delivery-side-info">
                 <ShipmentInfo title="ĐỐI TÁC VẬN CHUYỂN">
-                  {partner.id ? (
+                  {canViewPartners && partner.id ? (
                     <button
                       type="button"
                       className="delivery-link"
@@ -963,18 +1034,27 @@ function ShipmentDetail({ id }) {
                       {partner.ten_doi_tac}
                     </button>
                   ) : (
-                    '—'
+                    partner.ten_doi_tac || '—'
                   )}
                 </ShipmentInfo>
                 <ShipmentInfo title="MÃ ĐỐI TÁC">{partner.ma_doi_tac || '—'}</ShipmentInfo>
                 <ShipmentInfo title="LOẠI ĐỐI TÁC">
-                  {partner.loai_doi_tac === 'SHIP_CUA_HANG'
-                    ? 'Ship cửa hàng'
-                    : partner.loai_doi_tac === 'SHIP_CA_NHAN'
-                      ? 'Ship cá nhân'
-                      : '—'}
+                  {partner.loai_doi_tac === 'GHN'
+                    ? 'GHN'
+                    : partner.loai_doi_tac === 'SHIP_CUA_HANG'
+                      ? 'Ship cửa hàng'
+                      : partner.loai_doi_tac === 'SHIP_CA_NHAN'
+                        ? 'Ship cá nhân'
+                        : '—'}
                 </ShipmentInfo>
                 <ShipmentInfo title="MÃ VẬN ĐƠN">{delivery.ma_van_don || '—'}</ShipmentInfo>
+                {partner.loai_doi_tac === 'GHN' && (
+                  <GhnTrackingInfo
+                    key={`${id}:${delivery.ma_van_don || ''}`}
+                    id={id}
+                    trackingCode={delivery.ma_van_don}
+                  />
+                )}
                 <ShipmentInfo title="TIỀN THU HỘ COD">
                   {Number(delivery.tien_thu_ho_cod) > 0
                     ? money(delivery.tien_thu_ho_cod)
@@ -993,7 +1073,7 @@ function ShipmentDetail({ id }) {
               </h2>
 
               <div>
-                {canHandoff && (
+                {canEditDelivery && canHandoff && (
                   <button
                     type="button"
                     className="delivery-action black"
@@ -1004,32 +1084,31 @@ function ShipmentDetail({ id }) {
                   </button>
                 )}
 
-                {status === 'DA_NHAN_HANG' && inTransit && (
+                {canReportDelivery && status === 'DA_NHAN_HANG' && inTransit && (
                   <button
                     type="button"
                     className="delivery-action black"
-                    disabled={locked}
+                    disabled={busy || loading}
                     onClick={() => open('transit')}
                   >
                     CẬP NHẬT ĐANG GIAO
                   </button>
                 )}
 
-                {status === 'DANG_GIAO' && inTransit && (
+                {canReportDelivery && status === 'DANG_GIAO' && inTransit && (
                   <>
                     <button
                       type="button"
                       className="delivery-action success"
-                      disabled={locked}
+                      disabled={busy || loading}
                       onClick={() => open('success')}
                     >
                       GIAO THÀNH CÔNG
                     </button>
-
                     <button
                       type="button"
                       className="delivery-action danger"
-                      disabled={locked}
+                      disabled={busy || loading}
                       onClick={() => open('failure')}
                     >
                       GIAO THẤT BẠI
@@ -1043,18 +1122,20 @@ function ShipmentDetail({ id }) {
                       ĐANG CHỜ ĐỐI TÁC HOÀN HÀNG VỀ CỬA HÀNG
                     </p>
 
-                    <button
-                      type="button"
-                      className="delivery-action return"
-                      disabled={locked || !inTransit}
-                      onClick={() => open('return')}
-                    >
-                      XÁC NHẬN ĐÃ NHẬN HÀNG HOÀN
-                    </button>
+                    {canReceiveReturned && (
+                      <button
+                        type="button"
+                        className="delivery-action return"
+                        disabled={locked || !inTransit}
+                        onClick={() => open('return')}
+                      >
+                        XÁC NHẬN ĐÃ NHẬN HÀNG HOÀN
+                      </button>
+                    )}
                   </>
                 )}
 
-                {canCancel && (
+                {canEditDelivery && canCancel && (
                   <button
                     type="button"
                     className="delivery-action danger"
@@ -1088,7 +1169,7 @@ function ShipmentDetail({ id }) {
         </div>
       </div>
 
-      {!deliveryAttempt.current && modal === 'edit' && (
+      {canEditDelivery && !deliveryAttempt.current && modal === 'edit' && (
         <ShipmentEditDialog
           delivery={delivery}
           busy={busy}
@@ -1098,7 +1179,7 @@ function ShipmentDetail({ id }) {
         />
       )}
 
-      {!deliveryAttempt.current && modal === 'return' && (
+      {canReceiveReturned && !deliveryAttempt.current && modal === 'return' && (
         <ShipmentReturnDialog
           delivery={delivery}
           busy={busy}
@@ -1108,7 +1189,8 @@ function ShipmentDetail({ id }) {
         />
       )}
 
-      {!deliveryAttempt.current &&
+      {canOpenDeliveryAction(modal) &&
+        !deliveryAttempt.current &&
         ['handoff', 'transit', 'success', 'failure', 'cancel'].includes(modal) && (
           <ShipmentStatusDialog
             key={modal}
@@ -1121,6 +1203,76 @@ function ShipmentDetail({ id }) {
           />
         )}
     </section>
+  );
+}
+
+function GhnTrackingInfo({ id, trackingCode }) {
+  const code = trackingCode?.trim() || '';
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState({ loading: true, data: null, error: '' });
+
+  useEffect(() => {
+    if (!code) return undefined;
+
+    const controller = new AbortController();
+    setResult({ loading: true, data: null, error: '' });
+
+    apiRequest(`${API}/${encodeURIComponent(id)}/ghn-tracking`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+
+        if (!data?.trang_thai_ghn) {
+          throw new Error('Phản hồi GHN thiếu trạng thái vận đơn.');
+        }
+
+        if (data.ma_van_don?.toUpperCase() !== code.toUpperCase()) {
+          throw new Error('Mã vận đơn đã thay đổi. Tải lại chi tiết phiếu.');
+        }
+
+        setResult({ loading: false, data, error: '' });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setResult({
+            loading: false,
+            data: null,
+            error: error.message || 'Chưa tra cứu được trạng thái GHN.',
+          });
+        }
+      });
+
+    return () => controller.abort();
+  }, [id, code, revision]);
+
+  if (!code) {
+    return <ShipmentInfo title="TRẠNG THÁI GHN">Chưa có mã vận đơn.</ShipmentInfo>;
+  }
+
+  const { loading, data, error } = result;
+  const status = data?.trang_thai_ghn;
+  const message = status
+    ? (GHN_STATUS_LABELS.get(status) ?? status)
+    : error || 'Đang tra cứu GHN...';
+
+  return (
+    <ShipmentInfo title="TRẠNG THÁI GHN">
+      <div className="delivery-ghn-tracking">
+        <span role={error ? 'alert' : 'status'}>{message}</span>
+        {data?.ngay_cap_nhat_ghn && <small>GHN cập nhật {dateTime(data.ngay_cap_nhat_ghn)}</small>}
+
+        <button
+          type="button"
+          className="delivery-small-btn"
+          disabled={loading}
+          onClick={() => setRevision((value) => value + 1)}
+        >
+          TẢI LẠI GHN
+        </button>
+      </div>
+    </ShipmentInfo>
   );
 }
 

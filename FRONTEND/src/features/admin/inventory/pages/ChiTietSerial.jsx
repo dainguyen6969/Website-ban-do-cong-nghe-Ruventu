@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { HiOutlineArrowLeft, HiOutlinePencilAlt, HiX } from 'react-icons/hi';
+import AdminLink from '../../../../shared/components/ui/AdminLink';
+import { HiX } from 'react-icons/hi';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import {
   getSerialDetail,
@@ -12,6 +13,9 @@ import SerialTracePanel from '../recall/SerialTracePanel';
 import { withIdempotency } from '../../../../shared/services/mutationUtils';
 import './SerialPages.css';
 import { FormDropdown } from '../../../../shared/components/ui/FilterDropdown';
+import { hasAdminPermission, hasSystemAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 function StatusBadge({ status }) {
   const meta = SERIAL_STATUS_META[status];
@@ -59,7 +63,7 @@ function serialRecordPath(base, id) {
 }
 
 function SerialRecordLink({ to, children }) {
-  return to ? <Link to={to}>{children}</Link> : children;
+  return to ? <AdminLink to={to}>{children}</AdminLink> : children;
 }
 
 function SerialFact({ label, children }) {
@@ -134,6 +138,9 @@ export default function ChiTietSerial() {
   const { serialId } = useParams();
   const navigate = useNavigate();
 
+  const access = useAdminPermissions()?.access;
+  const canEditSerial = hasAdminPermission(access, 'kho_hang', 'sua');
+
   const statusBusy = useRef(false);
   const statusAttempt = useRef(null);
 
@@ -188,9 +195,11 @@ export default function ChiTietSerial() {
   }
 
   const nextStatus = nextWarehouseStatus(serial.status);
-  const canEdit = Boolean(nextStatus) && !serial.recallBlocked;
+  const canEdit = canEditSerial && Boolean(nextStatus) && !serial.recallBlocked;
   const nextMeta = nextStatus ? SERIAL_STATUS_META[nextStatus] : null;
   const openModal = () => {
+    if (!canEdit) return;
+
     if (!statusAttempt.current) {
       setReason('');
     }
@@ -252,18 +261,15 @@ export default function ChiTietSerial() {
               <StatusBadge status={serial.status} />
             </div>
           </div>
-          <div className="serial-detail-actions">
-            <button
-              type="button"
-              className="serial-back"
+          <div className="serial-detail-actions admin-page-actions">
+            <AdminPageAction
+              icon="back"
               onClick={() => navigate('/kho-hang/danh-sach-serial')}
             >
-              <HiOutlineArrowLeft /> QUAY LẠI
-            </button>
+              QUAY LẠI
+            </AdminPageAction>
             {canEdit && (
-              <button type="button" className="serial-edit" onClick={openModal}>
-                <HiOutlinePencilAlt /> SỬA TRẠNG THÁI
-              </button>
+              <AdminPageAction variant="operation" icon="edit" onClick={openModal}>SỬA TRẠNG THÁI</AdminPageAction>
             )}
           </div>
         </div>
@@ -282,10 +288,12 @@ export default function ChiTietSerial() {
 
         <SerialOverview serial={serial} />
 
-        <SerialTracePanel serialId={serialId} refreshKey={serial.status} />
+        {hasSystemAdminPermission(access, 'kho_hang', 'xem') && (
+          <SerialTracePanel serialId={serialId} refreshKey={serial.status} />
+        )}
       </div>
 
-      {modalOpen && (
+      {canEdit && modalOpen && (
         <div
           className="serial-status-modal"
           role="presentation"

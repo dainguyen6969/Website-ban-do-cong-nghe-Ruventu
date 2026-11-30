@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { HiOutlineArrowLeft } from 'react-icons/hi';
+import AdminLink from '../../../../shared/components/ui/AdminLink';
 import DetailTablePagination from '../../../../shared/components/ui/DetailTablePagination';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import useDetailTablePagination from '../../../../hooks/useDetailTablePagination';
@@ -37,6 +37,7 @@ import OrderRefundPanel from '../components/OrderRefundPanel';
 import { OrderStateBadge } from './DanhSachDonHang';
 import './ChiTietDonHang.css';
 import OrderModal from '../components/OrderModal';
+import StartDeliveryDialog from '../components/StartDeliveryDialog';
 import ExportOrderDialog from '../components/ExportOrderDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -56,6 +57,20 @@ import SoldDevices from '../../../../shared/components/ui/SoldDevices';
 import ComboContents from '../../../../shared/components/ui/ComboContents';
 import { ShipmentReturnDialog } from '../../shipping/pages/QuanLyGiaoHang';
 import { FormDropdown } from '../../../../shared/components/ui/FilterDropdown';
+
+import { hasAdminPermission, hasSystemAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
+import { Boxes, ClipboardList, CreditCard, History, ShieldCheck, Truck } from 'lucide-react';
+
+const detailGroups = [
+  ['overview', 'Tổng quan', ClipboardList, 'order-products order-promotions order-notes'],
+  ['payment', 'Thanh toán và hoàn tiền', CreditCard, 'order-payment'],
+  ['warehouse', 'Kho và nguồn hàng', Boxes, 'order-warehouse order-documents'],
+  ['delivery', 'Giao hàng', Truck, 'order-delivery'],
+  ['warranty', 'Thiết bị và bảo hành', ShieldCheck, 'order-warranty'],
+  ['history', 'Lịch sử', History, 'order-history'],
+];
 
 function OrderProductImage({ item }) {
   const [failedUrl, setFailedUrl] = useState(null);
@@ -232,6 +247,14 @@ function OrderDetailView({ orderId }) {
   const documentEditing = useRef(false);
   const navigate = useNavigate();
 
+  const access = useAdminPermissions()?.access;
+
+  const canOperateOrder = hasSystemAdminPermission(access, 'don_hang', 'sua');
+
+  const canCreateDelivery =
+    hasAdminPermission(access, 'giao_hang', 'xem') &&
+    hasAdminPermission(access, 'giao_hang', 'them');
+
   const { state: locationState } = useLocation();
   const orderListReturn = locationState?.orderListReturn;
 
@@ -253,6 +276,7 @@ function OrderDetailView({ orderId }) {
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [dialog, setDialog] = useState(null);
+  const [detailGroup, setDetailGroup] = useState('overview');
 
   const [options, setOptions] = useState({
     warehouses: [],
@@ -273,7 +297,8 @@ function OrderDetailView({ orderId }) {
     updatedAt: null,
   });
 
-  editingRef.current = Boolean(dialog || isCancelOpen);
+  const canUseDialog = dialog?.type === 'startDelivery' ? canCreateDelivery : canOperateOrder;
+  editingRef.current = Boolean((canUseDialog && dialog) || (canOperateOrder && isCancelOpen));
 
   const load = useCallback(() => readerRef.current?.refresh(), []);
 
@@ -376,15 +401,15 @@ function OrderDetailView({ orderId }) {
 
   useEffect(() => {
     readerRef.current?.resume();
-  }, [dialog, isCancelOpen, state.busy]);
+  }, [dialog, isCancelOpen, state.busy, canOperateOrder, canUseDialog]);
 
   const products = useDetailTablePagination(order?.san_pham || []);
   const waitingPagination = useDetailTablePagination(order?.giu_hang_cho_hang || []);
   const receiptsPagination = useDetailTablePagination(order?.doi_soat_thanh_toan?.phieu_thu || []);
   const counterDevicesPagination = useDetailTablePagination(order?.thiet_bi_hien_hanh || []);
 
-  const run = async (work) => {
-    if (actionBusy.current) return;
+  const run = async (work, allowed = canOperateOrder) => {
+    if (!allowed || actionBusy.current) return;
 
     const reader = readerRef.current;
     actionBusy.current = true;
@@ -454,7 +479,8 @@ function OrderDetailView({ orderId }) {
     );
 
   const open = (type, title, fields = {}) => {
-    if (refundEditing.current || documentEditing.current) return;
+    const allowed = type === 'startDelivery' ? canCreateDelivery : canOperateOrder;
+    if (!allowed || refundEditing.current || documentEditing.current) return;
 
     setState((current) => ({ ...current, error: '' }));
     editingRef.current = true;
@@ -559,6 +585,8 @@ function OrderDetailView({ orderId }) {
     });
 
   const openSerialAllocation = async (type) => {
+    if (!canOperateOrder) return;
+
     if (
       actionBusy.current ||
       refundEditing.current ||
@@ -717,13 +745,7 @@ function OrderDetailView({ orderId }) {
 
   const canConfirmPickup = openOnlineOrder && isPickup && pickupReasons.length === 0;
 
-  const beginDelivery = () =>
-    open('startDelivery', 'BẮT ĐẦU GIAO HÀNG', {
-      partner: '',
-      fee: '0',
-      tracking: '',
-    });
-
+  const beginDelivery = () => open('startDelivery', 'BẮT ĐẦU GIAO HÀNG');
   const deliveryStatus = (target) => {
     if (!activeDelivery) return;
 
@@ -903,21 +925,6 @@ function OrderDetailView({ orderId }) {
         });
       }
 
-      if (type === 'startDelivery') {
-        const partnerId = Number(dialog.partner);
-        const fee = Number(dialog.fee);
-
-        if (!Number.isSafeInteger(partnerId) || partnerId <= 0) {
-          throw new Error('Vui lòng chọn đối tác giao hàng.');
-        }
-
-        if (dialog.fee === '' || !Number.isFinite(fee) || fee < 0) {
-          throw new Error('Phí trả đối tác không hợp lệ.');
-        }
-
-        return startOrderDelivery(order.id, partnerId, fee, dialog.tracking || '');
-      }
-
       if (type === 'deliveryStatus') {
         const requiresCod = dialog.target === 'GIAO_THANH_CONG' && Number(dialog.cod) > 0;
 
@@ -941,7 +948,7 @@ function OrderDetailView({ orderId }) {
       }
 
       throw new Error('Thao tác không hợp lệ.');
-    });
+    }, canUseDialog);
   };
 
   const waitingRows = Array.isArray(order.giu_hang_cho_hang) ? order.giu_hang_cho_hang : [];
@@ -1006,6 +1013,13 @@ function OrderDetailView({ orderId }) {
     !order.ngay_hoan_thanh &&
     deliveries.every((item) => ['CHO_GIAO', 'HUY_GIAO_HANG'].includes(item.trang_thai_giao_hang));
 
+  const hasWarranty =
+    counterDevices.length > 0 ||
+    (order.thiet_bi_da_giao || []).length > 0 ||
+    (order.thiet_bi_da_ban || []).length > 0 ||
+    order.can_xac_minh_lich_su === true;
+  const activeGroup = detailGroup === 'warranty' && !hasWarranty ? 'overview' : detailGroup;
+
   return (
     <section className="admin-order-detail" aria-busy={state.busy}>
       <header className="order-detail-hero">
@@ -1043,9 +1057,11 @@ function OrderDetailView({ orderId }) {
           </div>
         </div>
 
-        <div className="order-detail-hero__actions">
+        <div className="order-detail-hero__actions admin-page-actions">
           {canEditOnlineOrder(order) && (
             <Action
+              icon="edit"
+              adminOnly={false}
               disabled={state.busy}
               click={() => navigate(`/admin/don-hang/dat-hang-online/${order.id}`)}
             >
@@ -1053,13 +1069,19 @@ function OrderDetailView({ orderId }) {
             </Action>
           )}
 
-          {openOnlineOrder &&
+          {canCreateDelivery &&
+            openOnlineOrder &&
             isShipping &&
             (!activeDelivery || activeDelivery.trang_thai_giao_hang === 'CHO_GIAO') && (
               <div className="order-handover-action">
-                <Action disabled={state.busy || !canStartDelivery} click={beginDelivery}>
+                <AdminPageAction compact
+                  variant="operation"
+                  icon="truck"
+                  disabled={state.busy || !canStartDelivery}
+                  onClick={beginDelivery}
+                >
                   BẮT ĐẦU GIAO HÀNG
-                </Action>
+                </AdminPageAction>
 
                 {!canStartDelivery && (
                   <small className="order-handover-warning" role="status">
@@ -1074,7 +1096,7 @@ function OrderDetailView({ orderId }) {
             ['CHUA_THANH_TOAN', 'THANH_TOAN_MOT_PHAN', 'DA_THANH_TOAN'].includes(
               order.trang_thai_thanh_toan
             ) && (
-              <Action disabled={state.busy} click={approve}>
+              <Action icon="approve" disabled={state.busy} click={approve}>
                 DUYỆT ĐƠN
               </Action>
             )}
@@ -1082,6 +1104,7 @@ function OrderDetailView({ orderId }) {
           {openOnlineOrder && isPickup && (
             <div className="order-handover-action">
               <Action
+                icon="approve"
                 disabled={state.busy || !canConfirmPickup}
                 click={() => open('pickup', 'XÁC NHẬN KHÁCH ĐÃ NHẬN TẠI CỬA HÀNG')}
               >
@@ -1099,7 +1122,7 @@ function OrderDetailView({ orderId }) {
           {openOnlineOrder &&
             isShipping &&
             activeDelivery?.trang_thai_giao_hang === 'DA_NHAN_HANG' && (
-              <Action disabled={state.busy} click={() => deliveryStatus('DANG_GIAO')}>
+              <Action icon="truck" disabled={state.busy} click={() => deliveryStatus('DANG_GIAO')}>
                 XÁC NHẬN ĐANG GIAO
               </Action>
             )}
@@ -1107,7 +1130,11 @@ function OrderDetailView({ orderId }) {
           {openOnlineOrder &&
             isShipping &&
             activeDelivery?.trang_thai_giao_hang === 'DANG_GIAO' && (
-              <Action disabled={state.busy} click={() => deliveryStatus('GIAO_THANH_CONG')}>
+              <Action
+                icon="approve"
+                disabled={state.busy}
+                click={() => deliveryStatus('GIAO_THANH_CONG')}
+              >
                 KHÁCH ĐÃ NHẬN HÀNG
               </Action>
             )}
@@ -1118,6 +1145,7 @@ function OrderDetailView({ orderId }) {
               order.trang_thai_don_hang
             ) && (
               <Action
+                icon="cancel"
                 danger
                 disabled={state.busy}
                 click={() => {
@@ -1132,6 +1160,7 @@ function OrderDetailView({ orderId }) {
 
           {canCancelBeforeHandover ? (
             <Action
+              icon="cancel"
               danger
               disabled={state.busy || Boolean(orderAttempt.current)}
               click={() => open('cancelBeforeHandover', 'HỦY ĐƠN VÀ NHẬN LẠI HÀNG')}
@@ -1144,19 +1173,15 @@ function OrderDetailView({ orderId }) {
             ['CHO_DONG_GOI', 'CHO_LAY_HANG', 'DANG_GIAO_HANG'].includes(
               order.trang_thai_don_hang
             ) && (
-              <button className="order-action order-action--back" type="button" disabled>
+              <AdminPageAction compact variant="danger" icon="stop" disabled>
                 ĐƠN ĐÃ XUẤT KHO - KHÔNG THỂ HỦY TRỰC TIẾP
-              </button>
+              </AdminPageAction>
             )
           )}
 
-          <button
-            type="button"
-            className="order-action order-action--back"
-            onClick={backToOrderList}
-          >
-            <HiOutlineArrowLeft size={14} /> QUAY LẠI DANH SÁCH
-          </button>
+          <AdminPageAction variant="utility" icon="back" onClick={backToOrderList}>
+            Quay lại danh sách
+          </AdminPageAction>
         </div>
       </header>
 
@@ -1308,7 +1333,11 @@ function OrderDetailView({ orderId }) {
             <p>Dữ liệu gửi được giữ nguyên. Bấm thử lại để gửi cùng mã yêu cầu.</p>
           </div>
 
-          <button type="button" disabled={state.busy} onClick={retryOrderOperation}>
+          <button
+            type="button"
+            disabled={!canOperateOrder || state.busy}
+            onClick={retryOrderOperation}
+          >
             THỬ LẠI YÊU CẦU CŨ
           </button>
         </div>
@@ -1321,15 +1350,33 @@ function OrderDetailView({ orderId }) {
             <p>Bấm thử lại để kiểm tra cùng yêu cầu đã gửi.</p>
           </div>
 
-          <button type="button" disabled={state.busy} onClick={retryCashOperation}>
+          <button
+            type="button"
+            disabled={!canOperateOrder || state.busy}
+            onClick={retryCashOperation}
+          >
             THỬ LẠI YÊU CẦU TIỀN
           </button>
         </div>
       )}
 
+      <nav className="w-shell-tabs order-detail-tabs" aria-label="Các nhóm thông tin đơn hàng">
+        {detailGroups.filter(([key]) => key !== 'warranty' || hasWarranty).map(([key, title, Icon, controls]) => (
+          <button
+            type="button"
+            key={key}
+            aria-current={activeGroup === key ? 'page' : undefined}
+            aria-controls={controls}
+            onClick={() => setDetailGroup(key)}
+          >
+            <Icon size={16} aria-hidden="true" />
+            {title}
+          </button>
+        ))}
+      </nav>
       <div className="order-detail-content">
         <div className="order-detail-main">
-          <Panel title="SẢN PHẨM TRONG ĐƠN">
+          <Panel id="order-products" title="SẢN PHẨM TRONG ĐƠN" hidden={activeGroup !== 'overview'}>
             <div className="order-items-figma">
               <div
                 className="order-record-scroll"
@@ -1423,7 +1470,14 @@ function OrderDetailView({ orderId }) {
             </div>
           </Panel>
 
-          <Panel title="THANH TOÁN">
+          <Panel id="order-promotions" title="KHUYẾN MẠI / ƯU ĐÃI" hidden={activeGroup !== 'overview'}>
+            <OrderPromotionSummary order={order} showUsage />
+          </Panel>
+          <Panel id="order-notes" title="GHI CHÚ" hidden={activeGroup !== 'overview'}>
+            <p className="order-note">{order.ghi_chu || 'Không có ghi chú.'}</p>
+          </Panel>
+
+          <Panel id="order-payment" title="THANH TOÁN" hidden={activeGroup !== 'payment'}>
             <dl className="order-detail-kv">
               <Info text="PHƯƠNG THỨC">{label(order.phuong_thuc_thanh_toan)}</Info>
 
@@ -1512,12 +1566,12 @@ function OrderDetailView({ orderId }) {
                         {(order?.doi_soat_thanh_toan?.phieu_thu || []).map((receipt) => (
                           <tr key={receipt.id}>
                             <td>
-                              <Link
+                              <AdminLink
                                 to={'/admin/so-quy-tien-mat/phieu-thu/' + receipt.id}
                                 className="order-receipt-code"
                               >
                                 {receipt.ma_phieu}
-                              </Link>
+                              </AdminLink>
                             </td>
                             <td>
                               <span
@@ -1577,27 +1631,14 @@ function OrderDetailView({ orderId }) {
             <OrderRefundPanel
               order={order}
               data={screen.hoan_tien}
+              canWrite={canOperateOrder}
               busy={state.busy || Boolean(orderAttempt.current) || Boolean(cashAttempt.current)}
               perform={run}
               onEditingChange={onRefundEditing}
             />
           </Panel>
 
-          <DocumentPanel
-            key={`order-${order.id}`}
-            mode="order"
-            id={order.id}
-            locked={
-              state.busy ||
-              Boolean(dialog) ||
-              isCancelOpen ||
-              Boolean(orderAttempt.current) ||
-              Boolean(cashAttempt.current)
-            }
-            onEditingChange={onDocumentEditing}
-          />
-
-          <Panel title="ĐÓNG GÓI VÀ XUẤT KHO">
+          <Panel id="order-warehouse" title="ĐÓNG GÓI VÀ XUẤT KHO" hidden={activeGroup !== 'warehouse'}>
             <div className="order-fulfillment-grid">
               <div>
                 <span>ĐÓNG GÓI</span>
@@ -1655,7 +1696,24 @@ function OrderDetailView({ orderId }) {
               </div>
             )}
           </Panel>
-          <Panel title="GIAO VẬN">
+          <div id="order-documents" hidden={activeGroup !== 'warehouse'}>
+            <DocumentPanel
+              key={`order-${order.id}`}
+              mode="order"
+              id={order.id}
+              canWrite={canOperateOrder}
+              locked={
+                state.busy ||
+                Boolean(dialog) ||
+                isCancelOpen ||
+                Boolean(orderAttempt.current) ||
+                Boolean(cashAttempt.current)
+              }
+              onEditingChange={onDocumentEditing}
+            />
+          </div>
+
+          <Panel id="order-delivery" title="GIAO VẬN" hidden={activeGroup !== 'delivery'}>
             {deliveries.length ? (
               deliveries.map((item) => (
                 <div key={item.id} className="order-delivery-item">
@@ -1761,11 +1819,8 @@ function OrderDetailView({ orderId }) {
             )}
           </Panel>
 
-          {(counterDevices.length > 0 ||
-            (order.thiet_bi_da_giao || []).length > 0 ||
-            (order.thiet_bi_da_ban || []).length > 0 ||
-            order.can_xac_minh_lich_su === true) && (
-            <Panel title="THIẾT BỊ VÀ BẢO HÀNH">
+          {hasWarranty && (
+            <Panel id="order-warranty" title="THIẾT BỊ VÀ BẢO HÀNH" hidden={activeGroup !== 'warranty'}>
               <div className="order-warranty">
                 {counterInspectionClosed && (
                   <p className="order-note">
@@ -1817,11 +1872,7 @@ function OrderDetailView({ orderId }) {
                               <tr key={device.thiet_bi_id}>
                                 <td>{device.ma_theo_doi}</td>
 
-                                <td>
-                                  {device.so_serial ||
-                                    device.dau_hieu_nhan_dang ||
-                                    '-'}
-                                </td>
+                                <td>{device.so_serial || device.dau_hieu_nhan_dang || '-'}</td>
 
                                 <td>{count}</td>
 
@@ -1862,7 +1913,7 @@ function OrderDetailView({ orderId }) {
             </Panel>
           )}
 
-          <Panel title="LỊCH SỬ XỬ LÝ">
+          <Panel id="order-history" title="LỊCH SỬ XỬ LÝ" hidden={activeGroup !== 'history'}>
             {history.length ? (
               <ol className="order-timeline">
                 {history.map((event) => (
@@ -1934,15 +1985,9 @@ function OrderDetailView({ orderId }) {
               </div>
             </dl>
           </Panel>
-          <Panel title="KHUYẾN MẠI / ƯU ĐÃI">
-            <OrderPromotionSummary order={order} showUsage />
-          </Panel>
-          <Panel title="GHI CHÚ">
-            <p className="order-note">{order.ghi_chu || 'Không có ghi chú.'}</p>
-          </Panel>
         </aside>
       </div>
-      {isCancelOpen && (
+      {canOperateOrder && isCancelOpen && (
         <div
           className="order-modal-backdrop"
           onMouseDown={(event) => {
@@ -1998,7 +2043,7 @@ function OrderDetailView({ orderId }) {
         </div>
       )}
 
-      {dialog?.type === 'cancelBeforeHandover' ? (
+      {!canUseDialog ? null : dialog?.type === 'cancelBeforeHandover' ? (
         <ShipmentReturnDialog
           delivery={{ id: order.id }}
           beforeHandover
@@ -2092,13 +2137,24 @@ function OrderDetailView({ orderId }) {
             <span>Xác nhận xuất kho đơn hàng này.</span>
           </label>
         </OrderModal>
+      ) : dialog?.type === 'startDelivery' ? (
+        <StartDeliveryDialog
+          key={order.id}
+          order={order}
+          defaultFee="0"
+          busy={state.busy}
+          error={state.error}
+          close={() => setDialog(null)}
+          submit={(partnerId, fee, tracking) =>
+            run(() => startOrderDelivery(order.id, partnerId, fee, tracking), canCreateDelivery)
+          }
+        />
       ) : (
         dialog && (
           <OrderActionDialog
             dialog={dialog}
             setDialog={setDialog}
             order={order}
-            options={options}
             busy={state.busy}
             error={state.error}
             submit={submitAction}
@@ -2233,7 +2289,100 @@ function DeviceExchangeHistory({ order }) {
       )}
 
       {roots.map((root) => (
-        <ExchangeHistoryCard key={root.thiet_bi_id} root={root} identity={identity} />
+        <div key={root.thiet_bi_id} className="order-exchange-root-card">
+          <div className="order-subsection-bar">
+            <div className="order-subsection-title">
+              <span>LỊCH SỬ ĐỔI THIẾT BỊ — {root.so_serial || root.ma_theo_doi}</span>
+            </div>
+          </div>
+
+          <div
+            className="order-record-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Bảng lịch sử đổi thiết bị"
+          >
+            <table className="order-devices-table order-record-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '48px' }}>LẦN</th>
+                  <th>THIẾT BỊ ĐƯỢC NHẬN LẠI</th>
+                  <th>THIẾT BỊ THAY THẾ</th>
+                  <th>PHIẾU XỬ LÝ</th>
+                  <th>BÀN GIAO / NHÂN VIÊN</th>
+                  <th>LÝ DO</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {root.chuoi_thay_the.map((edge, index) => {
+                  const isCurrent =
+                    root.thiet_bi_hien_hanh_id != null &&
+                    String(edge.thiet_bi_moi_id) === String(root.thiet_bi_hien_hanh_id);
+
+                  const isLast = index === root.chuoi_thay_the.length - 1;
+
+                  const status = isCurrent
+                    ? 'Thiết bị hiện hành'
+                    : isLast && root.thiet_bi_cuoi_chuoi_da_tra === true
+                      ? 'Đã nhận trả'
+                      : isLast
+                        ? 'Cần xác minh quyền hiện hành'
+                        : 'Đã thay thế ở lần tiếp theo';
+
+                  return (
+                    <tr key={edge.phieu_bao_hanh_id}>
+                      <td>
+                        <span className="order-round-number">{edge.lan_doi}</span>
+                      </td>
+
+                      <td>{identity(edge.thiet_bi_cu)}</td>
+
+                      <td>
+                        {identity(edge.thiet_bi_moi)}
+                        <span
+                          className={`order-exchange-status-pill ${
+                            isCurrent ? 'order-exchange-status-pill--current' : ''
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <AdminLink
+                          to={'/admin/bao-hanh/chi-tiet/' + edge.phieu_bao_hanh_id}
+                          className="order-warranty-link"
+                        >
+                          {edge.ma_phieu_bao_hanh || '#' + edge.phieu_bao_hanh_id}
+                        </AdminLink>
+                      </td>
+
+                      <td>
+                        <div className="order-exchange-handover">
+                          <span className="order-exchange-time">
+                            {edge.ngay_ban_giao
+                              ? dateTime(edge.ngay_ban_giao)
+                              : 'Chưa ghi nhận thời điểm'}
+                          </span>
+                          <small className="order-exchange-staff">
+                            {edge.nguoi_thuc_hien || 'Chưa ghi nhận nhân viên'}
+                          </small>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="order-exchange-reason">
+                          {edge.ly_do || 'Chưa ghi nhận lý do'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -2257,7 +2406,35 @@ function getPaymentMethodBadgeClass(method) {
   return 'default';
 }
 
-function Action({ children, click, danger = false, secondary = false, disabled = false }) {
+function Action({
+  children,
+  click,
+  icon,
+  danger = false,
+  secondary = false,
+  disabled = false,
+  adminOnly = true,
+}) {
+  const access = useAdminPermissions()?.access;
+  const allowed = adminOnly
+    ? hasSystemAdminPermission(access, 'don_hang', 'sua')
+    : hasAdminPermission(access, 'don_hang', 'sua');
+
+  if (!allowed) return null;
+
+  if (icon) {
+    return (
+      <AdminPageAction
+        variant={danger ? 'danger' : secondary ? 'secondary' : 'operation'}
+        icon={icon}
+        disabled={disabled}
+        onClick={click}
+      >
+        {children}
+      </AdminPageAction>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -2269,9 +2446,9 @@ function Action({ children, click, danger = false, secondary = false, disabled =
     </button>
   );
 }
-function Panel({ title, children }) {
+function Panel({ title, children, id, hidden }) {
   return (
-    <section className="order-detail-panel">
+    <section className="order-detail-panel" id={id} hidden={hidden}>
       <h2>
         <span />
         {title}
@@ -2280,6 +2457,7 @@ function Panel({ title, children }) {
     </section>
   );
 }
+
 function Info({ text, children }) {
   return (
     <div>
@@ -2289,7 +2467,7 @@ function Info({ text, children }) {
   );
 }
 
-function OrderActionDialog({ dialog, setDialog, order, options, busy, error, submit }) {
+function OrderActionDialog({ dialog, setDialog, order, busy, error, submit }) {
   const change = (key, value) =>
     setDialog((current) => ({
       ...current,
@@ -2324,12 +2502,7 @@ function OrderActionDialog({ dialog, setDialog, order, options, busy, error, sub
         (receiving &&
           (!Number.isSafeInteger(Number(dialog.amount)) ||
             Number(dialog.amount) <= 0 ||
-            Number(dialog.amount) > Number(dialog.maxAmount))) ||
-        (dialog.type === 'startDelivery' &&
-          (!dialog.partner ||
-            dialog.fee === '' ||
-            !Number.isFinite(Number(dialog.fee)) ||
-            Number(dialog.fee) < 0))
+            Number(dialog.amount) > Number(dialog.maxAmount)))
       }
     >
       {dialog.type === 'approve' && (
@@ -2337,42 +2510,6 @@ function OrderActionDialog({ dialog, setDialog, order, options, busy, error, sub
           Xác nhận đã kiểm tra nhu cầu của khách và đồng ý thực hiện đơn. Hệ thống kiểm tra lại ưu
           đãi và tồn kho; đủ hàng thì giữ để đóng gói, thiếu hàng thì chuyển chờ hàng.
         </p>
-      )}
-
-      {dialog.type === 'startDelivery' && (
-        <>
-          <p className="order-delivery-description">
-            Chọn đối tác và xác nhận đã bàn giao hàng. Phí trả đối tác là khoản cửa hàng trả cho
-            người giao.
-          </p>
-
-          <label className="order-operation-field">
-            <span>ĐỐI TÁC GIAO HÀNG *</span>
-
-            <FormDropdown
-              aria-label="ĐỐI TÁC GIAO HÀNG"
-              required
-              disabled={busy}
-              value={dialog.partner}
-              onChange={(event) => change('partner', event.target.value)}
-            >
-              <option value="">— Chọn đối tác —</option>
-
-              {options.partners.map((partner) => (
-                <option key={partner.id} value={partner.id}>
-                  {partner.ten_doi_tac} — {partner.ma_doi_tac}
-                </option>
-              ))}
-            </FormDropdown>
-          </label>
-
-          {field('PHÍ TRẢ ĐỐI TÁC (đ) *', 'fee', 'number', {
-            required: true,
-            min: 0,
-            step: '0.01',
-            disabled: busy,
-          })}
-        </>
       )}
 
       <p>{order.ma_don_hang}</p>

@@ -186,7 +186,9 @@ public class AdminProductService {
                       .maVach(variant.getMaVach())
                       .giaBanLe(variant.getGiaBanLe())
                       .giaNhap(variant.getGiaNhap())
+                      .giaVonBinhQuan(variant.getGiaVonBinhQuan())
                       .khoiLuong(variant.getKhoiLuong())
+                      .kichThuocDongGoi(variant.getKichThuocDongGoi())
                       .trangThai(variant.getTrangThai().getValue())
                       .coQuanLySerial(variant.getCoQuanLySerial())
                       .cheDoSerialBiKhoa(lockedModes.contains(variant.getId()))
@@ -252,6 +254,7 @@ public class AdminProductService {
     }
 
     SanPham product = sanPhamMapper.toEntity(request);
+    product.setMoTa(catalog.cleanDescription(request.getMoTa()));
     product.setDanhMuc(requireDanhMuc(request.getDanhMucId()));
     product.setThuongHieu(
         request.getThuongHieuId() == null ? null : requireThuongHieu(request.getThuongHieuId()));
@@ -259,6 +262,8 @@ public class AdminProductService {
     product.setTenSanPham(request.getTenSanPham().trim());
     product.setThoiHanBaoHanhThang(warranty);
     product.setThueVat(request.getThueVat() == null ? BigDecimal.ZERO : request.getThueVat());
+
+    catalog.requireActiveCategoryForSale(product.getDanhMuc(), product.getTrangThai());
 
     product = sanPhamRepository.save(product);
 
@@ -308,9 +313,10 @@ public class AdminProductService {
   }
 
   @Transactional
-  public AdminProductUpdateResponse updateProduct(Long id, AdminProductUpdateRequest request) {
+  public AdminProductUpdateResponse updateProduct(
+      Long id, AdminProductUpdateRequest request, boolean canEditCombo) {
 
-    SanPham product = requireProduct(id, true);
+    SanPham product = requireProductForCatalogUpdate(id, canEditCombo);
     int warranty = catalog.warranty(request, product.getLoaiSanPham());
 
     String code = request.getMaSanPham().trim();
@@ -327,8 +333,18 @@ public class AdminProductService {
           "thong_so_ky_thuat", "INVALID_SPECIFICATIONS", "Thông số kỹ thuật phải là JSON object");
     }
 
+    DanhMuc category = requireDanhMuc(request.getDanhMucId());
+    boolean enteringCategoryForSale =
+        product.getTrangThai() != TrangThaiCoBanEnum.HOAT_DONG
+            || !Objects.equals(product.getDanhMuc().getId(), category.getId());
+
     sanPhamMapper.updateEntity(request, product);
-    product.setDanhMuc(requireDanhMuc(request.getDanhMucId()));
+    if (enteringCategoryForSale) {
+      catalog.requireActiveCategoryForSale(category, product.getTrangThai());
+    }
+
+    product.setMoTa(catalog.cleanDescription(request.getMoTa()));
+    product.setDanhMuc(category);
     product.setThuongHieu(
         request.getThuongHieuId() == null ? null : requireThuongHieu(request.getThuongHieuId()));
     product.setMaSanPham(code);
@@ -422,6 +438,11 @@ public class AdminProductService {
     variant.setGiaBanLe(request.getGiaBanLe());
     variant.setGiaNhap(request.getGiaNhap());
     variant.setKhoiLuong(request.getKhoiLuong() == null ? BigDecimal.ZERO : request.getKhoiLuong());
+
+    if (request.isDaGuiKichThuocDongGoi()) {
+      variant.setKichThuocDongGoi(request.getKichThuocDongGoi());
+    }
+
     variant.setTrangThai(parseTrangThai(request.getTrangThai()));
     variant.setCoQuanLySerial(request.getCoQuanLySerial());
 
@@ -586,9 +607,12 @@ public class AdminProductService {
 
   @Transactional
   public CatalogFields.AttributesResponse replaceVariantAttributes(
-      Long productId, Long variantId, CatalogFields.AttributesRequest request) {
+      Long productId,
+      Long variantId,
+      CatalogFields.AttributesRequest request,
+      boolean canEditCombo) {
 
-    requireProduct(productId, true);
+    requireProductForCatalogUpdate(productId, canEditCombo);
 
     var variant =
         phienBanSanPhamRepository
@@ -600,6 +624,14 @@ public class AdminProductService {
     var attributes = catalog.replaceAttributes(variant, request.thuocTinhPhienBan());
 
     return new CatalogFields.AttributesResponse(variantId, productId, attributes);
+  }
+
+  private SanPham requireProductForCatalogUpdate(Long id, boolean canEditCombo) {
+    SanPham product = requireProduct(id, true);
+    if (product.getLoaiSanPham() == LoaiSanPham.BO_PC && !canEditCombo) {
+      throw new AppException(ErrorCode.FORBIDDEN);
+    }
+    return product;
   }
 
   private SanPham requireProduct(Long id, boolean lock) {

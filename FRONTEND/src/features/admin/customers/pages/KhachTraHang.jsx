@@ -1,3 +1,4 @@
+import AdminHelp from '../../../../shared/components/ui/AdminHelp';
 import { scaledFontSize } from '../../../../typography/projectFontSize.js';
 // Admin customer returns screen: KhachTraHang (UC-027 TH001-TH012)
 // Connected with Backend APIs: /api/v1/admin/returns
@@ -15,7 +16,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   ExternalLink,
-  RefreshCw,
   Phone,
   Info,
   DollarSign,
@@ -23,12 +23,15 @@ import {
 } from 'lucide-react';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
 import TablePagination from '../../../../shared/components/ui/TablePagination';
+import { parseApiTime } from '../../../../shared/services/mutationUtils.js';
 import {
   WarrantyFields,
   WarrantyPanel,
   WarrantyTable,
 } from '../../warranty/components/WarrantyShell';
 import {
+  RETURN_WORK_GROUP_OPTIONS,
+  isReturnWorkGroup,
   getReturns,
   getEligibleOrders,
   getEligibleOrderDetail,
@@ -41,13 +44,27 @@ import {
 } from '../api/customerReturnApi.js';
 import { getOrder } from '../../orders/api/orderApi.js';
 import '../../warranty/styles/warrantyShell.css';
+
+import { hasAdminPermission, hasSystemAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+
 import './KhachTraHang.css';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const LIST_ROUTE = '/admin/don-hang/khach-tra-hang';
 const ORDER_DETAIL_ROUTE = '/admin/don-hang/danh-sach-don-hang';
 
+const toReturnDateBoundary = (value, daysToAdd = 0) => {
+  const date = parseApiTime(value);
+  if (!date) return undefined;
+
+  date.setUTCDate(date.getUTCDate() + daysToAdd);
+  return date.toISOString();
+};
+
 const STATUS_FILTER_OPTIONS = [
   { value: 'ALL', label: 'Tất cả trạng thái' },
+  ...RETURN_WORK_GROUP_OPTIONS,
   { value: 'CHO_TIEP_NHAN', label: 'Chờ tiếp nhận' },
   { value: 'DA_NHAN_HANG', label: 'Đã nhận hàng' },
   { value: 'DA_HOAN_TIEN', label: 'Đã hoàn tiền' },
@@ -64,7 +81,8 @@ const getReturnStatusVariant = (st) => {
   if (status === 'DA_NHAN_HANG') return 'blue';
   if (status === 'DA_HOAN_TIEN' || status === 'HOAN_TAT') return 'green';
   if (status === 'CHO_TRA_KHACH' || status === 'DA_HOAN_TIEN_CU') return 'teal';
-  if (status === 'HUY_TIEP_NHAN' || status.includes('HUY') || status.includes('TU_CHOI')) return 'red';
+  if (status === 'HUY_TIEP_NHAN' || status.includes('HUY') || status.includes('TU_CHOI'))
+    return 'red';
   return 'neutral';
 };
 
@@ -133,8 +151,12 @@ export default function KhachTraHang() {
    ========================================================================== */
 function ReturnList() {
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const canCreateReturn = hasAdminPermission(access, 'khach_tra_hang', 'them');
+
   const location = useLocation();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
 
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({
@@ -145,9 +167,13 @@ function ReturnList() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState(() => params.get('trang_thai_tra_hang') || 'ALL');
+
+  const statusParam = params.get('trang_thai_tra_hang') || 'ALL';
+  const returnGroup =
+    params.get('nhom_xu_ly') || (isReturnWorkGroup(statusParam) ? statusParam : '');
+  const status = returnGroup || statusParam;
+  const salesChannel = params.get('kenh_ban') || '';
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [pageSize, setPageSize] = useState(20);
@@ -169,9 +195,16 @@ function ReturnList() {
       const data = await getReturns(
         {
           keyword: query.trim(),
-          returnStatus: status !== 'ALL' ? (status === 'HUY_TIEP_NHAN' ? 'HUY' : status) : undefined,
-          from: dateFrom || undefined,
-          to: dateTo || undefined,
+          returnStatus:
+            returnGroup || status === 'ALL'
+              ? undefined
+              : status === 'HUY_TIEP_NHAN'
+                ? 'HUY'
+                : status,
+          returnGroup,
+          salesChannel,
+          from: toReturnDateBoundary(dateFrom),
+          to: toReturnDateBoundary(dateTo, 1),
           page: Math.max(0, page - 1),
           limit: pageSize,
         },
@@ -197,15 +230,35 @@ function ReturnList() {
     const controller = new AbortController();
     fetchList(controller.signal);
     return () => controller.abort();
-  }, [query, status, dateFrom, dateTo, page, pageSize]);
+  }, [query, status, returnGroup, salesChannel, dateFrom, dateTo, page, pageSize]);
+
+  const selectReturnFilter = (value) => {
+    const next = new URLSearchParams(params);
+    next.delete('trang_thai_tra_hang');
+    next.delete('nhom_xu_ly');
+
+    if (value !== 'ALL') {
+      next.set(isReturnWorkGroup(value) ? 'nhom_xu_ly' : 'trang_thai_tra_hang', value);
+    }
+
+    setParams(next, { replace: true });
+    setPage(1);
+  };
 
   const resetFilters = () => {
+    const next = new URLSearchParams(params);
+    next.delete('trang_thai_tra_hang');
+    next.delete('nhom_xu_ly');
+    next.delete('kenh_ban');
+
+    setParams(next, { replace: true });
     setQuery('');
-    setStatus('ALL');
     setDateFrom('');
     setDateTo('');
     setPage(1);
   };
+
+  const totalItems = pagination.total_elements ?? pagination.total_items ?? items.length;
 
   return (
     <div className="returns-page admin-list-page">
@@ -221,21 +274,29 @@ function ReturnList() {
       <section className="returns-hero">
         <div className="returns-hero__info">
           <div className="returns-hero__breadcrumb">
-            <Link to="/admin/don-hang/danh-sach-don-hang">ĐƠN HÀNG</Link> / <span>KHÁCH TRẢ HÀNG</span>
+            <Link to="/admin/don-hang/danh-sach-don-hang">ĐƠN HÀNG</Link> /{' '}
+            <span>KHÁCH TRẢ HÀNG</span>
           </div>
-          <h1>KHÁCH TRẢ HÀNG</h1>
-          <p>Theo dõi phiếu, người liên hệ và quyền trả hàng từ dữ liệu hệ thống.</p>
+          <div className="admin-heading-with-help">
+            <h1>KHÁCH TRẢ HÀNG</h1>
+            <AdminHelp>Theo dõi phiếu, người liên hệ và quyền trả hàng từ dữ liệu hệ thống.</AdminHelp>
+          </div>
         </div>
-        <button className="return-btn return-btn--black" onClick={() => navigate(`${LIST_ROUTE}/tao`)}>
-          + LẬP PHIẾU TRẢ HÀNG
-        </button>
+        <AdminPageAction
+          variant="primary"
+          icon="add"
+          disabled={!canCreateReturn}
+          onClick={() => setSelecting(true)}
+        >
+          LẬP PHIẾU TRẢ HÀNG
+        </AdminPageAction>
       </section>
 
       {/* Filter Bar */}
       <section className="returns-filters">
-        <div className="returns-filters__inner">
+        <div className="returns-filters__inner admin-toolbar">
           {/* Search box */}
-          <label className="returns-search">
+          <label className="returns-search admin-toolbar-search">
             <HiOutlineSearch />
             <input
               value={query}
@@ -251,11 +312,8 @@ function ReturnList() {
           <div className="returns-status-dropdown-wrap">
             <FilterDropdown
               options={STATUS_FILTER_OPTIONS}
-              value={status}
-              onSelect={(val) => {
-                setStatus(val);
-                setPage(1);
-              }}
+              value={returnGroup || status}
+              onSelect={selectReturnFilter}
               selectedDark={false}
               aria-label="Lọc trạng thái"
             />
@@ -289,10 +347,16 @@ function ReturnList() {
             />
           </div>
 
+          {['ONLINE', 'TAI_QUAY'].includes(salesChannel) && (
+            <span className="returns-date-label">
+              Kênh bán {salesChannel === 'ONLINE' ? 'Online' : 'Tại quầy'}
+            </span>
+          )}
+
           {/* Reset button */}
           <button
             type="button"
-            className="return-btn return-btn--outline"
+            className="return-btn return-btn--outline admin-toolbar-button admin-toolbar-outline"
             onClick={resetFilters}
             title="Xóa tất cả bộ lọc"
           >
@@ -417,14 +481,13 @@ function ReturnList() {
         <div className="returns-footer admin-table-footer">
           <div className="returns-footer__left">
             <span>
-              {pagination.total_items || items.length} phiếu · Trang {page}/
-              {Math.max(1, pagination.total_pages || 1)}
+              {totalItems} phiếu · Trang {page}/{Math.max(1, pagination.total_pages || 1)}
             </span>
           </div>
 
           <div className="returns-footer__right">
             <TablePagination
-              totalItems={pagination.total_items || items.length}
+              totalItems={totalItems}
               pageSize={pageSize}
               currentPage={page}
               onPageChange={(p) => setPage(p)}
@@ -436,7 +499,7 @@ function ReturnList() {
       </section>
 
       {/* Modal: CHỌN ĐƠN HÀNG CẦN TRẢ (TH002) */}
-      {selecting && (
+      {canCreateReturn && selecting && (
         <SelectOrderModal
           onClose={() => setSelecting(false)}
           onSelect={(selectedId) => {
@@ -638,7 +701,9 @@ function SelectOrderModal({ onClose, onSelect }) {
 function CreateReturn({ initialOrderId }) {
   const navigate = useNavigate();
 
-  const [currentOrderId, setCurrentOrderId] = useState(initialOrderId ? String(initialOrderId) : '');
+  const [currentOrderId, setCurrentOrderId] = useState(
+    initialOrderId ? String(initialOrderId) : ''
+  );
   const [showOrderSearch, setShowOrderSearch] = useState(!initialOrderId);
 
   // Embedded search state for eligible orders
@@ -788,13 +853,9 @@ function CreateReturn({ initialOrderId }) {
   const numSelectedLines = selectedEntries.length;
   const numSelectedUnits = selectedEntries.reduce((sum, [, qty]) => sum + Number(qty || 0), 0);
 
-  useEffect(() => {
-    if (!currentOrderId) {
-      setPreviewResult(null);
-      setIsCalculating(false);
-      return;
-    }
+  const [previewRetry, setPreviewRetry] = useState(0);
 
+  useEffect(() => {
     const entries = Object.entries(selectedLines);
     setPreviewResult(null);
     setSubmitError('');
@@ -840,7 +901,12 @@ function CreateReturn({ initialOrderId }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [selectedLines, currentOrderId]);
+  }, [selectedLines, currentOrderId, previewRetry]);
+
+  const handleCalculatePreview = () => {
+    setPreviewResult(null);
+    setPreviewRetry((value) => value + 1);
+  };
 
   // Call Create Return API
   const handleCreateReturn = async () => {
@@ -917,12 +983,12 @@ function CreateReturn({ initialOrderId }) {
           </div>
           <h1>LẬP PHIẾU TRẢ HÀNG</h1>
           {(donHang.ma_don_hang || currentOrderId) && (
-            <div className="returns-hero__order-id">{donHang.ma_don_hang || `ORD-${currentOrderId}`}</div>
+            <div className="returns-hero__order-id">
+              {donHang.ma_don_hang || `ORD-${currentOrderId}`}
+            </div>
           )}
         </div>
-        <button className="return-btn return-btn--outline" onClick={() => navigate(LIST_ROUTE)}>
-          QUAY LẠI DANH SÁCH
-        </button>
+        <AdminPageAction icon="back" onClick={() => navigate(LIST_ROUTE)}>QUAY LẠI DANH SÁCH</AdminPageAction>
       </section>
 
       {/* Block reason notice if any */}
@@ -948,7 +1014,10 @@ function CreateReturn({ initialOrderId }) {
         {/* ĐƠN HÀNG GỐC */}
         <section className="return-section-box">
           <div className="return-section-box__header">
-            <h2><i aria-hidden="true" />ĐƠN HÀNG GỐC</h2>
+            <h2>
+              <i aria-hidden="true" />
+              01 / ĐƠN HÀNG GỐC
+            </h2>
             {currentOrderId && (
               <div className="return-section-box__actions">
                 <button
@@ -980,7 +1049,10 @@ function CreateReturn({ initialOrderId }) {
 
             {/* Current order details if loaded */}
             {donHang && donHang.id ? (
-              <div className="return-order-info-grid" style={{ marginBottom: showOrderSearch ? 16 : 0 }}>
+              <div
+                className="return-order-info-grid"
+                style={{ marginBottom: showOrderSearch ? 16 : 0 }}
+              >
                 <div className="return-order-info-item">
                   <dt>MÃ ĐƠN</dt>
                   <dd>{donHang.ma_don_hang || currentOrderId}</dd>
@@ -1062,9 +1134,14 @@ function CreateReturn({ initialOrderId }) {
                         orderList.map((ord) => {
                           const isCurrent = String(ord.id) === String(currentOrderId);
                           return (
-                            <tr key={ord.id} style={{ background: isCurrent ? '#fffbf5' : 'inherit' }}>
+                            <tr
+                              key={ord.id}
+                              style={{ background: isCurrent ? '#fffbf5' : 'inherit' }}
+                            >
                               <td>
-                                <strong className="returns-code">{ord.ma_don_hang || ord.id}</strong>
+                                <strong className="returns-code">
+                                  {ord.ma_don_hang || ord.id}
+                                </strong>
                               </td>
                               <td>{ord.ten_nguoi_lien_he || 'Khách vãng lai'}</td>
                               <td>
@@ -1098,7 +1175,10 @@ function CreateReturn({ initialOrderId }) {
                         })
                       ) : (
                         <tr>
-                          <td colSpan="6" style={{ textAlign: 'center', padding: 24, color: '#6b7280' }}>
+                          <td
+                            colSpan="6"
+                            style={{ textAlign: 'center', padding: 24, color: '#6b7280' }}
+                          >
                             Không tìm thấy đơn hàng nào đủ điều kiện trả.
                           </td>
                         </tr>
@@ -1134,22 +1214,31 @@ function CreateReturn({ initialOrderId }) {
         {/* CHỌN SẢN PHẨM & SỐ LƯỢNG TRẢ */}
         <section className="return-section-box">
           <div className="return-section-box__header">
-            <h2><i aria-hidden="true" />CHỌN SẢN PHẨM & SỐ LƯỢNG TRẢ</h2>
-            {currentOrderId && (
-              <div className="return-section-box__actions">
-                <span>
-                  Đã chọn:{' '}
-                  <strong>
-                    {numSelectedLines} dòng · {numSelectedUnits} đơn vị
-                  </strong>
-                </span>
-              </div>
-            )}
+            <h2>
+              <i aria-hidden="true" />
+              02 / CHỌN SẢN PHẨM & SỐ LƯỢNG TRẢ
+            </h2>
+            <div className="return-section-box__actions">
+              <span>
+                Đã chọn:{' '}
+                <strong>
+                  {numSelectedLines} dòng · {numSelectedUnits} đơn vị
+                </strong>
+              </span>
+            </div>
           </div>
           <div className="return-section-box__body">
             {!currentOrderId ? (
-              <div style={{ textAlign: 'center', padding: '36px 16px', color: '#6b7280', fontSize: 13 }}>
-                Vui lòng tìm và chọn đơn hàng gốc ở phần trên để hiển thị danh sách sản phẩm có thể trả.
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '36px 16px',
+                  color: '#6b7280',
+                  fontSize: 13,
+                }}
+              >
+                Vui lòng tìm và chọn đơn hàng gốc ở phần trên để hiển thị danh sách sản phẩm có thể
+                trả.
               </div>
             ) : loadingEligible ? (
               <div style={{ textAlign: 'center', padding: '36px 16px' }}>
@@ -1177,7 +1266,10 @@ function CreateReturn({ initialOrderId }) {
                         const maxQty = item.so_luong_con_duoc_tra || 1;
 
                         return (
-                          <tr key={lineId} style={{ background: isChecked ? '#fffbf5' : 'inherit' }}>
+                          <tr
+                            key={lineId}
+                            style={{ background: isChecked ? '#fffbf5' : 'inherit' }}
+                          >
                             <td style={{ textAlign: 'center' }}>
                               <input
                                 type="checkbox"
@@ -1250,7 +1342,10 @@ function CreateReturn({ initialOrderId }) {
         {/* THÔNG TIN TIẾP NHẬN & HOÀN TIỀN */}
         <section className="return-section-box">
           <div className="return-section-box__header">
-            <h2><i aria-hidden="true" />THÔNG TIN TIẾP NHẬN & HOÀN TIỀN</h2>
+            <h2>
+              <i aria-hidden="true" />
+              03 / THÔNG TIN TIẾP NHẬN & HOÀN TIỀN
+            </h2>
           </div>
           <div className="return-section-box__body">
             <div
@@ -1372,9 +1467,26 @@ function CreateReturn({ initialOrderId }) {
         {/* KẾT QUẢ TÍNH & XÁC NHẬN TẠO PHIẾU */}
         <section className="return-section-box">
           <div className="return-section-box__header">
-            <h2><i aria-hidden="true" />KẾT QUẢ TÍNH & XÁC NHẬN TẠO PHIẾU</h2>
+            <h2>
+              <i aria-hidden="true" />
+              04 / KẾT QUẢ TÍNH & XÁC NHẬN TẠO PHIẾU
+            </h2>
           </div>
           <div className="return-section-box__body">
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 16 }}>
+              <button
+                type="button"
+                className="return-btn return-btn--outline"
+                disabled={isCalculating || isSubmitting || numSelectedLines === 0}
+                onClick={handleCalculatePreview}
+              >
+                TÍNH THỬ TIỀN HOÀN
+              </button>
+              <span style={{ fontSize: 12, color: '#6b7280' }}>
+                Hệ thống tự tính lại khi đổi sản phẩm hoặc số lượng.
+              </span>
+            </div>
+
             {isCalculating ? (
               <div
                 role="status"
@@ -1396,7 +1508,9 @@ function CreateReturn({ initialOrderId }) {
                   marginBottom: 16,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
                   <span style={{ fontSize: 13, fontWeight: 700 }}>TỔNG TIỀN HOÀN DỰ KIẾN:</span>
                   <strong style={{ fontSize: 18, color: '#e31e24' }}>
                     {money(previewResult.tong_tien_hoan)}
@@ -1414,7 +1528,8 @@ function CreateReturn({ initialOrderId }) {
                   fontSize: 13,
                 }}
               >
-                Vui lòng chọn sản phẩm và số lượng cần trả ở phần "CHỌN SẢN PHẨM & SỐ LƯỢNG TRẢ" để hệ thống tự động tính tiền hoàn.
+                Vui lòng chọn sản phẩm và số lượng cần trả ở mục 02 để hệ thống tự động tính tiền
+                hoàn.
               </div>
             ) : null}
 
@@ -1448,12 +1563,22 @@ function CreateReturn({ initialOrderId }) {
 function ReturnDetail({ returnId }) {
   const navigate = useNavigate();
 
+  const access = useAdminPermissions()?.access;
+  const canReceiveReturn = hasAdminPermission(access, 'khach_tra_hang', 'sua');
+  const canRefundReturn = hasSystemAdminPermission(access, 'khach_tra_hang', 'sua');
+  const canViewOrders = hasAdminPermission(access, 'don_hang', 'xem');
+
   // All Hooks at top level
   const [activeTab, setActiveTab] = useState('TONG_QUAN');
   const [showTH007, setShowTH007] = useState(false);
   const [toast, setToast] = useState('');
 
   const [detail, setDetail] = useState(null);
+
+  const canCancelReturn =
+    hasSystemAdminPermission(access, 'khach_tra_hang', 'xoa') &&
+    detail?.trang_thai_tra_hang === 'CHO_TIEP_NHAN';
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -1477,7 +1602,7 @@ function ReturnDetail({ returnId }) {
   const [cancelError, setCancelError] = useState(null);
 
   const handleCancelReceipt = async () => {
-    if (!detail?.id) return;
+    if (!canCancelReturn || !detail?.id || isCancelling) return;
     if (!cancelReason.trim()) {
       setCancelError('Vui lòng nhập lý do hủy tiếp nhận');
       return;
@@ -1675,8 +1800,7 @@ function ReturnDetail({ returnId }) {
     detail.don_hang?.ma_don_hang || (detail.don_hang?.id ? `ORD-${detail.don_hang.id}` : '—');
   const contactNameText = detail.ten_nguoi_lien_he || 'Chưa có tên';
   const contactPhoneText = detail.sdt_nguoi_lien_he || 'Chưa có SĐT';
-  const createdDate =
-  detail.ngay_tao || detail.ngayTao || detail.created_at || detail.createdAt;
+  const createdDate = detail.ngay_tao || detail.ngayTao || detail.created_at || detail.createdAt;
   const refundAmount = detail.tong_tien_hoan != null ? detail.tong_tien_hoan : 0;
   const statusVal = detail.trang_thai_tra_hang;
   const statusTone = getReturnStatusVariant(statusVal);
@@ -1692,6 +1816,8 @@ function ReturnDetail({ returnId }) {
 
   // Submit TH007: Ghi nhận tiếp nhận kiện
   const handleSaveTH007 = async () => {
+    if (!canReceiveReturn) return;
+
     setIsReceiving(true);
     try {
       let orderLines = [];
@@ -1751,11 +1877,15 @@ function ReturnDetail({ returnId }) {
   };
 
   const openRefundModal = () => {
+    if (!canRefundReturn) return;
+
     setRefundError(null);
     setShowRefundModal(true);
   };
 
   const handleConfirmRefund = async () => {
+    if (!canRefundReturn) return;
+
     setIsRefunding(true);
     setRefundError(null);
     try {
@@ -1795,9 +1925,9 @@ function ReturnDetail({ returnId }) {
       <header className="w-shell-hero">
         <div>
           <p className="w-shell-breadcrumb">
-            <Link to="/admin/don-hang/danh-sach-don-hang">ĐƠN HÀNG</Link>{' '}
-            <ChevronRight size={12} /> <Link to={LIST_ROUTE}>KHÁCH TRẢ HÀNG</Link>{' '}
-            <ChevronRight size={12} /> <span>CHI TIẾT PHIẾU</span>
+            <Link to="/admin/don-hang/danh-sach-don-hang">ĐƠN HÀNG</Link> <ChevronRight size={12} />{' '}
+            <Link to={LIST_ROUTE}>KHÁCH TRẢ HÀNG</Link> <ChevronRight size={12} />{' '}
+            <span>CHI TIẾT PHIẾU</span>
           </p>
           <div className="w-shell-title-row">
             <h1>{ticketCode}</h1>
@@ -1821,14 +1951,10 @@ function ReturnDetail({ returnId }) {
           </div>
         </div>
 
-        <div className="w-shell-actions">
-          <button type="button" className="w-shell-button" onClick={() => navigate(LIST_ROUTE)}>
-            <ArrowLeft size={15} /> Danh sách
-          </button>
-          <button type="button" className="w-shell-button" onClick={handleReload}>
-            <RefreshCw size={15} /> Tải lại
-          </button>
-          {detail.don_hang?.id && (
+        <div className="w-shell-actions admin-page-actions">
+          <AdminPageAction icon="back" onClick={() => navigate(LIST_ROUTE)}>Danh sách</AdminPageAction>
+          <AdminPageAction icon="reload" onClick={handleReload}>Tải lại</AdminPageAction>
+          {canViewOrders && detail.don_hang?.id && (
             <a
               href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
               target="_blank"
@@ -1839,30 +1965,31 @@ function ReturnDetail({ returnId }) {
               <ExternalLink size={15} /> Xem đơn gốc
             </a>
           )}
-          {statusVal === 'CHO_TIEP_NHAN' && (
-            <>
-              <button
-                type="button"
-                className={`w-shell-button ${showTH007 ? 'w-shell-button--red' : 'w-shell-button--black'}`}
-                onClick={() => setShowTH007((prev) => !prev)}
-              >
-                <Package size={15} />
-                {showTH007 ? 'Đóng tiếp nhận' : 'Tiếp nhận kiện'}
-              </button>
-              <button
-                type="button"
-                className="w-shell-button w-shell-button--red"
-                onClick={() => {
-                  setCancelReason('Khách không còn nhu cầu trả hàng');
-                  setCancelError(null);
-                  setShowCancelModal(true);
-                }}
-              >
-                <XCircle size={15} /> Hủy tiếp nhận
-              </button>
-            </>
+          {canReceiveReturn && statusVal === 'CHO_TIEP_NHAN' && (
+            <AdminPageAction
+              variant={showTH007 ? 'secondary' : 'operation'}
+              icon={showTH007 ? 'cancel' : 'receive'}
+              onClick={() => setShowTH007((prev) => !prev)}
+            >
+              {showTH007 ? 'Đóng tiếp nhận' : 'Tiếp nhận kiện'}
+            </AdminPageAction>
           )}
-          {statusVal === 'DA_NHAN_HANG' && !detail.phieu_chi && (
+
+          {canCancelReturn && (
+            <button
+              type="button"
+              className="w-shell-button w-shell-button--red"
+              onClick={() => {
+                setCancelReason('Khách không còn nhu cầu trả hàng');
+                setCancelError(null);
+                setShowCancelModal(true);
+              }}
+            >
+              <XCircle size={15} /> Hủy tiếp nhận
+            </button>
+          )}
+
+          {canRefundReturn && statusVal === 'DA_NHAN_HANG' && !detail.phieu_chi && (
             <button
               type="button"
               className="w-shell-button w-shell-button--red"
@@ -1873,7 +2000,6 @@ function ReturnDetail({ returnId }) {
           )}
         </div>
       </header>
-
       {/* TABS NAVIGATION */}
       <nav className="w-shell-tabs" aria-label="Các nhóm thông tin yêu cầu trả hàng">
         {RETURN_DETAIL_TABS.map(({ key, label, icon: Icon }) => (
@@ -1894,7 +2020,7 @@ function ReturnDetail({ returnId }) {
           {/* MAIN COLUMN */}
           <main>
             {/* TH007 Panel if toggled */}
-            {showTH007 && (
+            {canReceiveReturn && showTH007 && (
               <WarrantyPanel
                 title="TH007 — TIẾP NHẬN KIỆN & NGOẠI QUAN"
                 note="Biên bản tiếp nhận thực tế kiện hàng khách mang tới cửa hàng."
@@ -1973,7 +2099,13 @@ function ReturnDetail({ returnId }) {
                 >
                   <WarrantyTable
                     showPagination={false}
-                    columns={['SẢN PHẨM TRẢ', 'SERIAL', 'SỐ LƯỢNG', 'ĐƠN GIÁ HOÀN', 'THÀNH TIỀN HOÀN']}
+                    columns={[
+                      'SẢN PHẨM TRẢ',
+                      'SERIAL',
+                      'SỐ LƯỢNG',
+                      'ĐƠN GIÁ HOÀN',
+                      'THÀNH TIỀN HOÀN',
+                    ]}
                     rows={lineItems.map((line, idx) => {
                       const lineId = Number(line.chi_tiet_don_hang_id || line.id);
                       const lineInfo =
@@ -2042,7 +2174,7 @@ function ReturnDetail({ returnId }) {
                       ],
                       [
                         'Đơn mua hàng gốc',
-                        detail.don_hang?.id ? (
+                        canViewOrders && detail.don_hang?.id ? (
                           <a
                             href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
                             target="_blank"
@@ -2115,7 +2247,7 @@ function ReturnDetail({ returnId }) {
                   <div className="w-empty-inline">
                     <Package size={24} />
                     <p>Chưa có biên bản tiếp nhận kiểm tra thực tế.</p>
-                    {statusVal === 'CHO_TIEP_NHAN' && (
+                    {canReceiveReturn && statusVal === 'CHO_TIEP_NHAN' && (
                       <button
                         type="button"
                         className="w-shell-button w-shell-button--black"
@@ -2154,7 +2286,7 @@ function ReturnDetail({ returnId }) {
                   <div className="w-empty-inline">
                     <Wallet size={24} />
                     <p>Chưa có chứng từ hoàn tiền chính thức.</p>
-                    {statusVal === 'DA_NHAN_HANG' && (
+                    {canRefundReturn && statusVal === 'DA_NHAN_HANG' && (
                       <button
                         type="button"
                         className="w-shell-button w-shell-button--red"
@@ -2186,7 +2318,7 @@ function ReturnDetail({ returnId }) {
                 fields={[
                   [
                     'Đơn mua hàng',
-                    detail.don_hang?.id ? (
+                    canViewOrders && detail.don_hang?.id ? (
                       <a
                         href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
                         target="_blank"
@@ -2231,17 +2363,83 @@ function ReturnDetail({ returnId }) {
                 </div>
                 <div className="kth-aside-stat-row" style={{ marginTop: 12 }}>
                   <span>NGÀY LẬP PHIẾU</span>
-                  <strong className="kth-date-highlight">
-                    {formatDisplayDate(createdDate)}
-                  </strong>
+                  <strong className="kth-date-highlight">{formatDisplayDate(createdDate)}</strong>
                 </div>
+              </div>
+            </WarrantyPanel>
+
+            <WarrantyPanel title="THAO TÁC XỬ LÝ" className="kth-actions-panel">
+              <div
+                className="w-shell-actions"
+                style={{ flexDirection: 'column', alignItems: 'stretch', margin: 0, gap: 8 }}
+              >
+                {canReceiveReturn && statusVal === 'CHO_TIEP_NHAN' && (
+                  <button
+                    type="button"
+                    className={`w-shell-button w-full-width ${showTH007 ? 'w-shell-button--red' : 'w-shell-button--black'}`}
+                    onClick={() => setShowTH007((prev) => !prev)}
+                  >
+                    <Package size={14} />
+                    {showTH007 ? 'Đóng form tiếp nhận' : 'Tiếp nhận kiện'}
+                  </button>
+                )}
+                {canRefundReturn && statusVal === 'DA_NHAN_HANG' && !detail.phieu_chi && (
+                  <button
+                    type="button"
+                    className="w-shell-button w-shell-button--red w-full-width"
+                    onClick={openRefundModal}
+                  >
+                    <DollarSign size={14} /> Hoàn tiền cho khách
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="w-shell-button w-full-width"
+                  onClick={() => navigate(LIST_ROUTE)}
+                >
+                  <ArrowLeft size={14} /> Về danh sách phiếu
+                </button>
               </div>
             </WarrantyPanel>
           </aside>
         </div>
+
+        {/* OVERVIEW SUMMARY STRIP (đẩy xuống dưới bảng) */}
+        <div className="w-detail-overview" style={{ marginTop: 24, padding: 0 }}>
+          <div className="w-summary-strip kth-overview-strip">
+            <div className="kth-summary-status-cell">
+              <span>TRẠNG THÁI HIỆN TẠI</span>
+              <div style={{ marginTop: '6px' }}>
+                <span
+                  className={`returns-status-badge returns-status-badge--${statusTone} kth-overview-status-badge`}
+                >
+                  {statusDisplay}
+                </span>
+              </div>
+            </div>
+            <div>
+              <span>NGÀY TẠO PHIẾU</span>
+              <strong className="kth-date-highlight">{formatDisplayDate(createdDate)}</strong>
+            </div>
+            <div>
+              <span>HÌNH THỨC HOÀN TIỀN</span>
+              <div style={{ marginTop: '6px' }}>
+                <span
+                  className={`kth-payment-pill kth-payment-pill--${detail.hinh_thuc_hoan_tien === 'CHUYEN_KHOAN' ? 'bank' : 'cash'}`}
+                >
+                  {detail.hinh_thuc_hoan_tien === 'CHUYEN_KHOAN' ? 'Chuyển khoản' : 'Tiền mặt'}
+                </span>
+              </div>
+            </div>
+            <div>
+              <span>TỔNG TIỀN HOÀN</span>
+              <strong className="kth-refund-hero-amount">{money(refundAmount)}</strong>
+            </div>
+          </div>
+        </div>
       </div>
       {/* MODAL XÁC NHẬN HOÀN TIỀN (Thay thế window.confirm mặc định) */}
-      {showRefundModal && (
+      {canRefundReturn && showRefundModal && (
         <div
           className="returns-modal-backdrop"
           onClick={() => !isRefunding && setShowRefundModal(false)}
@@ -2332,9 +2530,8 @@ function ReturnDetail({ returnId }) {
           </div>
         </div>
       )}
-
       {/* CANCEL RECEIPT CONFIRMATION MODAL */}
-      {showCancelModal && (
+      {canCancelReturn && showCancelModal && (
         <div
           className="returns-modal-backdrop"
           onClick={() => !isCancelling && setShowCancelModal(false)}
@@ -2378,20 +2575,40 @@ function ReturnDetail({ returnId }) {
                 </div>
               </div>
 
-              <div className="kth-refund-modal-notice" style={{ background: '#fff1f2', borderColor: '#fecdd3' }}>
+              <div
+                className="kth-refund-modal-notice"
+                style={{ background: '#fff1f2', borderColor: '#fecdd3' }}
+              >
                 <AlertTriangle size={18} color="#e11d48" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span style={{ color: '#9f1239' }}>
-                  Thao tác này sẽ hủy tiếp nhận yêu cầu trả hàng và chuyển trạng thái phiếu sang <strong>HỦY TIẾP NHẬN</strong>.
+                  Thao tác này sẽ hủy tiếp nhận yêu cầu trả hàng và chuyển trạng thái phiếu sang{' '}
+                  <strong>HỦY TIẾP NHẬN</strong>.
                 </span>
               </div>
 
               <div style={{ marginTop: 16 }}>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 800, marginBottom: 6, color: '#111', textTransform: 'uppercase' }}>
+                <label
+                  style={{
+                    display: 'block',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    marginBottom: 6,
+                    color: '#111',
+                    textTransform: 'uppercase',
+                  }}
+                >
                   LÝ DO HỦY TIẾP NHẬN <span style={{ color: '#ef4444' }}>*</span>
                 </label>
                 <textarea
                   rows={3}
-                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 2, fontSize: 12, resize: 'vertical' }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: 2,
+                    fontSize: 12,
+                    resize: 'vertical',
+                  }}
                   placeholder="Nhập lý do hủy tiếp nhận..."
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}

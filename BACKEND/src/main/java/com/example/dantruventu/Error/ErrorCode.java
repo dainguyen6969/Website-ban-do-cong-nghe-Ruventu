@@ -7,8 +7,24 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
+  INVALID_PRINT_REQUEST(HttpStatus.BAD_REQUEST, "ID hoặc tham số in phiếu không hợp lệ."),
+  PRINT_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chứng từ cần in."),
+  PRINT_SALES_SLIP_CONFLICT(
+      HttpStatus.CONFLICT, "Dữ liệu đơn bán không đủ hoặc không nhất quán để in đúng lịch sử."),
+  PRINT_SALES_INVOICE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn bán hàng cần in."),
+  PRINT_SALES_INVOICE_NOT_READY(
+      HttpStatus.CONFLICT, "Đơn hàng chưa hoàn tất, chưa thể in hóa đơn bán hàng."),
+  PRINT_SALES_INVOICE_PDF_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không tải được PDF hóa đơn."),
+  PRINT_HISTORY_CONFLICT(
+      HttpStatus.CONFLICT,
+      "Chưa phát sinh nghiệp vụ hoặc thiếu, mâu thuẫn dữ liệu lịch sử để in xác nhận."),
+  PRINT_PDF_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không tạo được PDF phiếu."),
+
   SYSTEM_MAINTENANCE(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bảo trì."),
+
   INVALID_DATA(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ"),
+
+  GHN_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "Chưa lấy được phí dự kiến từ GHN"),
 
   INVALID_PARAM(HttpStatus.BAD_REQUEST, "Tham số không hợp lệ."),
 
@@ -157,6 +173,9 @@ public enum ErrorCode {
 
   CANNOT_EDIT_PROTECTED_ROLE(HttpStatus.CONFLICT, "Không thể chỉnh sửa vai trò hệ thống mặc định."),
 
+  ROLE_VERSION_CONFLICT(
+      HttpStatus.CONFLICT, "Vai trò đã thay đổi. Vui lòng tải lại vai trò trước khi lưu."),
+
   EMAIL_OR_PHONE_EXISTS(HttpStatus.CONFLICT, "Email hoặc SĐT đã tồn tại."),
 
   PHONE_OR_EMAIL_ALREADY_EXISTS(
@@ -223,7 +242,7 @@ public enum ErrorCode {
 
   INVALID_PC_BUILDER_PRODUCTS_FILTER(
       HttpStatus.BAD_REQUEST,
-      "Hạng mục, giá, phân trang, sắp xếp hoặc đối chiếu socket không hợp lệ."),
+      "Hạng mục, giá, phân trang, sắp xếp hoặc đối chiếu CPU hỗ trợ không hợp lệ."),
 
   PC_BUILDER_REFERENCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Phiên bản đối chiếu không tồn tại."),
 
@@ -244,6 +263,17 @@ public enum ErrorCode {
       "Sản phẩm/phiên bản vừa ngừng hoạt động hoặc hạng mục không còn cho phép sản phẩm đó."),
 
   PC_BUILDER_PREVIEW_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không kiểm tra được cấu hình."),
+
+  INVALID_PC_BUILDER_EXPORT(
+      HttpStatus.BAD_REQUEST, "Cấu hình rỗng hoặc dữ liệu xuất không hợp lệ."),
+  PC_BUILDER_EXPORT_PRICE_CHANGED(
+      HttpStatus.CONFLICT, "Giá linh kiện đã thay đổi, cần xác nhận lại"),
+  PC_BUILDER_EXPORT_SOURCE_FAILED(
+      HttpStatus.INTERNAL_SERVER_ERROR, "Không tạo được file xuất từ dữ liệu nguồn"),
+  PC_BUILDER_EXPORT_PUBLIC_VARIANT_NOT_FOUND(
+      HttpStatus.NOT_FOUND, "Không tìm thấy linh kiện công khai để xuất"),
+  PC_BUILDER_EXPORT_UNAVAILABLE(
+      HttpStatus.CONFLICT, "Linh kiện đã ngừng bán hoặc không còn thuộc hạng mục đã chọn."),
 
   INVALID_CART_PC_BUILD(
       HttpStatus.BAD_REQUEST,

@@ -1,7 +1,10 @@
+import AdminHelp from '../../../../shared/components/ui/AdminHelp';
 // Shared layout for admin order screens.
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { HiOutlineClipboardList, HiOutlineDownload, HiOutlinePlus } from 'react-icons/hi';
 import '../../../../shared/components/layout/MainContent.css';
+import { canOpenAdminPath } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const tabs = [
   {
@@ -21,6 +24,11 @@ const tabs = [
 export default function OrderLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const createOrderPath = '/admin/don-hang/dat-hang-online';
+  const canCreateOrder = canOpenAdminPath(access, createOrderPath);
+  const visibleTabs = tabs.filter((tab) => canOpenAdminPath(access, tab.path));
 
   const isOrderList = location.pathname === '/admin/don-hang/danh-sach-don-hang';
   const isOrderDetail = /^\/admin\/don-hang\/danh-sach-don-hang\/[^/]+$/.test(location.pathname);
@@ -75,20 +83,22 @@ export default function OrderLayout() {
                 Danh sách đơn hàng
               </span>
             </nav>
-            <h1>DANH SÁCH ĐƠN HÀNG</h1>
-            <p>QUẢN LÝ TOÀN BỘ ĐƠN ONLINE VÀ TẠI QUẦY</p>
+            <div className="admin-heading-with-help">
+              <h1>DANH SÁCH ĐƠN HÀNG</h1>
+              <AdminHelp>QUẢN LÝ TOÀN BỘ ĐƠN ONLINE VÀ TẠI QUẦY</AdminHelp>
+            </div>
           </div>
-          <div className="order-list-actions" role="group" aria-label="Thao tác đơn hàng">
-            <Link className="order-waiting-button" to="/admin/don-hang/cho-hang-can-xu-ly">
-              <HiOutlineClipboardList size={16} aria-hidden="true" /> ĐƠN CHỜ HÀNG CẦN XỬ LÝ
-            </Link>
-            <button
-              className="order-create-button"
-              type="button"
-              onClick={() => navigate('/admin/don-hang/dat-hang-online')}
-            >
-              <HiOutlinePlus size={16} /> TẠO ĐƠN CHỜ HÀNG
-            </button>
+          <div className="order-list-actions admin-page-actions" role="group" aria-label="Thao tác đơn hàng">
+            <AdminPageAction as={Link} compact icon="list" to="/admin/don-hang/cho-hang-can-xu-ly">ĐƠN CHỜ HÀNG CẦN XỬ LÝ</AdminPageAction>
+            {canCreateOrder && (
+              <AdminPageAction
+                variant="primary"
+                icon="add"
+                onClick={() => navigate(createOrderPath)}
+              >
+                TẠO ĐƠN CHỜ HÀNG
+              </AdminPageAction>
+            )}
           </div>
         </section>
         <Outlet />
@@ -114,21 +124,25 @@ export default function OrderLayout() {
       {/* Page title + action buttons */}
       <div className="content__title-row">
         <h1 className="content__title">QUẢN LÝ ĐƠN HÀNG</h1>
-        <div className="content__actions">
-          <button className="btn btn--outline" id="btn-export-excel">
-            <HiOutlineDownload size={16} />
-            <span>XUẤT EXCEL</span>
-          </button>
-          <button className="btn btn--primary" id="btn-dat-hang-online">
-            <HiOutlinePlus size={16} />
-            <span>TẠO ĐƠN CHỜ HÀNG</span>
-          </button>
+        <div className="content__actions admin-page-actions">
+          <AdminPageAction variant="utility" icon="download" id="btn-export-excel">Xuất Excel</AdminPageAction>
+
+          {canCreateOrder && (
+            <AdminPageAction
+              variant="primary"
+              icon="add"
+              id="btn-dat-hang-online"
+              onClick={() => navigate(createOrderPath)}
+            >
+              TẠO ĐƠN CHỜ HÀNG
+            </AdminPageAction>
+          )}
         </div>
       </div>
 
       {/* Tabs matching URL route */}
       <div className="content__tabs" role="tablist" aria-label="Tabs đơn hàng">
-        {tabs.map((tab) => {
+        {visibleTabs.map((tab) => {
           const isActive = location.pathname.startsWith(tab.path);
           return (
             <button

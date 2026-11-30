@@ -4,13 +4,15 @@ import { useNavigate } from 'react-router-dom';
 import {
   HiOutlineChevronDown,
   HiOutlineChevronUp,
-  HiOutlinePlus,
   HiOutlineSearch,
 } from 'react-icons/hi';
 import TablePagination from '../../../../shared/components/ui/TablePagination';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
 import { getInventoryCheckPage } from '../api/inventoryCheckApi';
 import './KiemHang.css';
+import { hasAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const PAGE_SIZE = 10;
 const initialFilters = { keyword: '', status: '', checkerId: '', fromDate: '', toDate: '' };
@@ -31,6 +33,10 @@ const formatDate = (value, withTime = false) => {
 
 export default function KiemHang() {
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const canCreateCheck = hasAdminPermission(access, 'kiem_hang', 'them');
+
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const [stockChecks, setStockChecks] = useState([]);
@@ -82,19 +88,21 @@ export default function KiemHang() {
           <p>KIỂM HÀNG</p>
           <h1>DANH SÁCH PHIẾU KIỂM HÀNG</h1>
         </div>
-        <button
-          type="button"
-          className="stock-check-button stock-check-button--primary"
-          onClick={() => navigate('/kho-hang/kiem-hang/tao-moi')}
-        >
-          <HiOutlinePlus aria-hidden="true" /> TẠO PHIẾU KIỂM HÀNG
-        </button>
+        {canCreateCheck && (
+          <AdminPageAction
+            variant="primary"
+            icon="add"
+            onClick={() => navigate('/kho-hang/kiem-hang/tao-moi')}
+          >
+            TẠO PHIẾU KIỂM HÀNG
+          </AdminPageAction>
+        )}
       </header>
 
       <section className="stock-check-filters" aria-label="Bộ lọc phiếu kiểm hàng">
-        <div className="stock-check-toolbar">
+        <div className="stock-check-toolbar admin-toolbar">
           {/* Tìm kiếm phiếu kiểm hàng */}
-          <label className="stock-check-search">
+          <label className="stock-check-search admin-toolbar-search">
             <HiOutlineSearch aria-hidden="true" />
 
             <span className="sr-only">Tìm phiếu kiểm hàng</span>
@@ -138,8 +146,8 @@ export default function KiemHang() {
           {/* Hiển thị / Ẩn bộ lọc nâng cao */}
           <button
             type="button"
-            className={`stock-check-button stock-check-filter-toggle ${
-              showMoreFilters ? 'is-active' : ''
+            className={`stock-check-button admin-toolbar-button stock-check-filter-toggle ${
+              showMoreFilters ? 'is-active' : 'admin-toolbar-outline'
             }`}
             aria-expanded={showMoreFilters}
             aria-controls="stock-check-extra-filters"

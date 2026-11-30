@@ -1,7 +1,7 @@
 // Admin inventory screen: DanhSachSerial.
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { HiOutlineSearch, HiOutlineUpload } from 'react-icons/hi';
+import { HiOutlineSearch} from 'react-icons/hi';
 import TablePagination from '../../../../shared/components/ui/TablePagination';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
@@ -9,6 +9,7 @@ import { getAllVersions } from '../../catalog/products/api/versionApi';
 import { getSerialCounts, getSerialPage, SERIAL_STATUS_META } from '../api/serialApi';
 import './SerialPages.css';
 import '../recall/Recall.css';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const PAGE_SIZE = 10;
 const statusOptions = [
@@ -172,8 +173,8 @@ export default function DanhSachSerial() {
           </p>
         )}
         {versionsError && <p role="alert">Không tải được bộ lọc phiên bản: {versionsError}</p>}
-        <section className="serial-toolbar" aria-label="Tìm kiếm và lọc serial">
-          <label className="serial-search">
+        <section className="serial-toolbar admin-toolbar" aria-label="Tìm kiếm và lọc serial">
+          <label className="serial-search admin-toolbar-search">
             <HiOutlineSearch size={18} aria-hidden="true" />
             <span className="sr-only">Tìm sản phẩm hoặc phiên bản</span>
 
@@ -185,7 +186,7 @@ export default function DanhSachSerial() {
             />
           </label>
 
-          <label className="serial-search serial-search--code">
+          <label className="serial-search serial-search--code admin-toolbar-search">
             <span className="sr-only">Lọc theo số serial</span>
 
             <input
@@ -229,19 +230,15 @@ export default function DanhSachSerial() {
             ))}
           </FilterDropdown>
 
-          <div className="serial-toolbar-actions">
-            <button
-              type="button"
-              className="serial-export"
+          <div className="serial-toolbar-actions admin-page-actions admin-toolbar-actions">
+            <AdminPageAction
+              icon="return"
               onClick={() => navigate('/kho-hang/thu-hoi')}
             >
               Thu hồi hàng
-            </button>
+            </AdminPageAction>
 
-            <button type="button" className="serial-export" onClick={exportExcel}>
-              <HiOutlineUpload size={17} aria-hidden="true" />
-              XUẤT EXCEL
-            </button>
+            <AdminPageAction variant="utility" icon="download" onClick={exportExcel}>Xuất Excel</AdminPageAction>
           </div>
         </section>
         <div className="serial-table-shell admin-list-frame">

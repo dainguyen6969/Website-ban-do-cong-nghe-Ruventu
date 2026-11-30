@@ -1,20 +1,30 @@
+import AdminHelp from '../../../../shared/components/ui/AdminHelp';
 // Admin customer screen: DanhSachKhachHang.
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { HiOutlinePlus, HiOutlineSearch } from 'react-icons/hi';
+import { HiOutlineSearch } from 'react-icons/hi';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
 import TablePagination from '../../../../shared/components/ui/TablePagination';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import AddCustomerModal from '../components/AddCustomerModal';
 import { formatCustomerStatus } from '../../../../data/mockCustomers';
 import { customerService } from '../../../../shared/services/customerService';
+
+import { hasAdminPermission } from '../../../../auth/roleModel';
+import { useAdminPermissions } from '../../../../shared/components/ui/PermissionGate';
+
 import './KhachHang.css';
+import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
 const PAGE_SIZE = 10;
 const statusOptions = ['Tất cả trạng thái', 'Hoạt động', 'Ngừng hoạt động'];
 
 export default function DanhSachKhachHang() {
   const navigate = useNavigate();
+
+  const access = useAdminPermissions()?.access;
+  const canCreateCustomer = hasAdminPermission(access, 'khach_hang', 'them');
+
   const [customers, setCustomers] = useState([]);
   const [totalElements, setTotalElements] = useState(0);
 
@@ -91,21 +101,23 @@ export default function DanhSachKhachHang() {
             <span>/</span>
             <strong>KHÁCH HÀNG</strong>
           </nav>
-          <h1>DANH SÁCH KHÁCH HÀNG</h1>
-          <p>QUẢN LÝ HỒ SƠ VÀ LỊCH SỬ MUA HÀNG KHÁCH HÀNG</p>
+          <div className="admin-heading-with-help">
+            <h1>DANH SÁCH KHÁCH HÀNG</h1>
+            <AdminHelp>QUẢN LÝ HỒ SƠ VÀ LỊCH SỬ MUA HÀNG KHÁCH HÀNG</AdminHelp>
+          </div>
         </div>
-        <button
-          type="button"
-          className="customer-btn customer-btn--black"
+        <AdminPageAction
+          variant="primary"
+          icon="add"
+          disabled={!canCreateCustomer}
           onClick={() => setIsAddOpen(true)}
         >
-          <HiOutlinePlus size={16} />
           <span>THÊM KHÁCH HÀNG</span>
-        </button>
+        </AdminPageAction>
       </section>
 
-      <section className="customer-toolbar" aria-label="Tìm kiếm và lọc khách hàng">
-        <label className="customer-search" htmlFor="customer-search-input">
+      <section className="customer-toolbar admin-toolbar" aria-label="Tìm kiếm và lọc khách hàng">
+        <label className="customer-search admin-toolbar-search" htmlFor="customer-search-input">
           <HiOutlineSearch size={18} />
           <input
             id="customer-search-input"
@@ -127,7 +139,12 @@ export default function DanhSachKhachHang() {
       </section>
 
       <section className="customer-list-content admin-list-body">
-        <div className="customer-table-wrap admin-table-scroll" tabIndex={0} role="region" aria-label="Bảng danh sách">
+        <div
+          className="customer-table-wrap admin-table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Bảng danh sách"
+        >
           <table className="customer-table admin-data-table">
             <thead>
               <tr>
@@ -205,7 +222,7 @@ export default function DanhSachKhachHang() {
       </section>
 
       <AddCustomerModal
-        open={isAddOpen}
+        open={canCreateCustomer && isAddOpen}
         onClose={() => setIsAddOpen(false)}
         onCreated={customerCreated}
       />
