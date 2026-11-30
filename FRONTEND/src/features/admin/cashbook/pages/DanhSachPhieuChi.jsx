@@ -6,11 +6,8 @@ import { disbursementService } from '../../../../shared/services/disbursementSer
 import TablePagination from '../../../../shared/components/ui/TablePagination';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import FilterDropdown from '../../../../shared/components/ui/FilterDropdown';
-import {
-  CashSourceFilters,
-  CashSourceInfo,
-  useCashSourceFilters,
-} from '../components/CashbookEnhancements';
+import { CashGroupBadge, PaymentMethodBadge } from '../components/CashbookBadges';
+import CounterpartyLink from '../components/CounterpartyLink';
 import CashbookSourceFilters from '../components/CashbookSourceFilters';
 
 import { createCashbookSourceFilters, cashbookSourceParams } from '../api/cashbookFilterParams';
@@ -359,25 +356,33 @@ export default function DanhSachPhieuChi() {
                     </td>
                     <td>
                       <div className="person-col">
-                        <strong>{row.ten_nguoi_nop_nhan}</strong>
+                        <CounterpartyLink item={row} />
                         <span>{mapGroupToText(row.nhom_nguoi_nop_nhan)}</span>
                       </div>
                     </td>
-                    <td className="text-muted">{mapGroupToText(row.nhom_nguoi_nop_nhan)}</td>
+                    <td>
+                      <CashGroupBadge
+                        group={row.nhom_nguoi_nop_nhan}
+                        size="small"
+                      />
+                    </td>
                     <td>
                       <div className="type-col">
                         <span className="type-code">{row.ma_loai}</span>
                         <strong>{row.ten_loai}</strong>
                       </div>
                     </td>
-                    <td>
-                      <span className="method-text">
-                        {mapPaymentMethodToText(row.phuong_thuc_thanh_toan)}
-                      </span>
-                    </td>
+                      <td>
+                        <PaymentMethodBadge
+                          method={row.phuong_thuc_thanh_toan}
+                          size="small"
+                        />
+                      </td>
                     <td className="text-muted">{row.ten_nguoi_tao || 'HỆ THỐNG'}</td>
                     <td>
-                      <strong style={{ color: '#dc2626' }}>{formatMoney(row.so_tien)}</strong>
+                      <strong style={{ color: '#dc2626', fontWeight: 800 }}>
+                        -{formatMoney(row.so_tien)}
+                      </strong>
                     </td>
                     <td className="text-muted">{formatDateDisplay(row.ngay_ghi_nhan)}</td>
                     <td className="text-muted">{mapSourceToText(row.nguon_tao)}</td>

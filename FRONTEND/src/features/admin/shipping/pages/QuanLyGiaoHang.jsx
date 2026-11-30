@@ -856,13 +856,14 @@ function ShipmentDetail({ id }) {
               {money(delivery.tien_thu_ho_cod)}. Đơn hàng chưa hoàn thành.
             </span>
 
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => navigate(`/admin/don-hang/danh-sach-don-hang/${order.id}`)}
-            >
-              MỞ ĐƠN HÀNG
-            </button>
+            {canViewOrders && order.id && !locked && (
+              <AdminLink
+                variant="plain"
+                to={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
+              >
+                MỞ ĐƠN HÀNG
+              </AdminLink>
+            )}
           </div>
         )}
 
@@ -927,17 +928,17 @@ function ShipmentDetail({ id }) {
                   {recipient.dia_chi_giao_hang || '—'}
                 </ShipmentInfo>
                 <ShipmentInfo title="MÃ ĐƠN HÀNG">
-                  {canViewOrders ? (
-                    <button
-                      type="button"
-                      className="delivery-link"
-                      onClick={() => navigate(`/admin/don-hang/danh-sach-don-hang/${order.id}`)}
-                    >
-                      {order.ma_don_hang}
-                    </button>
-                  ) : (
-                    order.ma_don_hang
-                  )}
+                {canViewOrders && order.id ? (
+                  <AdminLink
+                    variant="plain"
+                    className="delivery-link"
+                    to={`/admin/don-hang/danh-sach-don-hang/${order.id}`}
+                  >
+                    {order.ma_don_hang || '—'}
+                  </AdminLink>
+                ) : (
+                  order.ma_don_hang || '—'
+                )}
                 </ShipmentInfo>
                 <ShipmentInfo title="CẬP NHẬT CUỐI">
                   {dateTime(delivery.ngay_cap_nhat)}

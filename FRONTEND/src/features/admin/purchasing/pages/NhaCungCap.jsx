@@ -86,12 +86,13 @@ const formatPaymentMethod = (method) => {
 export default function NhaCungCap() {
   const location = useLocation();
   const navigate = useNavigate();
-
   const access = useAdminPermissions()?.access;
   const canCreateSupplier = hasAdminPermission(access, 'nha_cung_cap', 'them');
   const canEditSupplier = hasAdminPermission(access, 'nha_cung_cap', 'sua');
 
-  const selectedId = location.state?.supplierId || '';
+  const searchParams = new URLSearchParams(location.search);
+  const searchId = searchParams.get('id') || searchParams.get('supplierId');
+  const selectedId = location.state?.supplierId || searchId || '';
   const [suppliers, setSuppliers] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [query, setQuery] = useState('');

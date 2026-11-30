@@ -14,6 +14,7 @@ const Register = lazy(() => import('./pages/Register'));
 const CartPage = lazy(() => import('./pages/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const SuccessPage = lazy(() => import('./pages/SuccessPage'));
+const PaymentQRPage = lazy(() => import('./pages/PaymentQRPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const WarrantyLookupPage = lazy(() => import('./pages/WarrantyLookupPage'));
 const OrderLookupPage = lazy(() => import('./pages/OrderLookupPage'));
@@ -53,6 +54,7 @@ function StorefrontApp() {
             <Route path="/register" element={<Register />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/payment" element={<PaymentQRPage />} />
             <Route path="/success" element={<SuccessPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/warranty-lookup" element={<WarrantyLookupPage />} />

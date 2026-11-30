@@ -603,12 +603,23 @@ function WarrantyDetail({ id }) {
   const historyTable = (
     <>
       <WarrantyTable
-        columns={['Thời điểm', 'Hoạt động', 'Nội dung', 'Người ghi nhận', 'Chi tiết']}
+        columns={[
+          'Thời điểm',
+          'Hoạt động',
+          'Nội dung',
+          'Người ghi nhận',
+          'Tham chiếu',
+          'Chi tiết',
+        ]}
         rows={(data.lich_su?.items || []).map((event) => [
           displayDate(event.ngay_tao),
           warrantyHistoryEventName(event.loai_su_kien),
           event.noi_dung,
-          event.ten_nguoi_thuc_hien || 'Chưa có tên người ghi nhận',
+          event.ten_nguoi_thuc_hien ||
+            (event.nguoi_thuc_hien_id != null
+              ? `Nhân viên #${event.nguoi_thuc_hien_id}`
+              : 'Chưa có tên người ghi nhận'),
+          event.id != null ? `#${event.id}` : '—',
           <button
             key={`history-${event.id}`}
             type="button"

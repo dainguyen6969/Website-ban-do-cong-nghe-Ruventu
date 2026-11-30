@@ -34,9 +34,10 @@ import {
   resetOrder,
   setProductQuantity,
   updateOrder,
-} from '../state/salesState';
-import PaymentSuccessModal from '../components/PaymentSuccessModal';
-import { sameQuotedPrice } from '../../../../shared/services/saleQuote';
+} from "../state/salesState";
+import PaymentSuccessModal from "../components/PaymentSuccessModal";
+import { QrCode } from "lucide-react";
+import { sameQuotedPrice } from "../../../../shared/services/saleQuote";
 
 import './BanHang.css';
 import { FormDropdown } from '../../../../shared/components/ui/FilterDropdown';
@@ -303,6 +304,62 @@ export default function BanHang() {
       )
     );
 
+  const openPosQrPopup = () => {
+    if (!canOpenPosQr) return;
+
+    try {
+      assertCurrentPosAccount();
+      assertNoPendingCheckout();
+
+      const amount = Number(totals.total);
+
+      const canReuseCode =
+        order.transferCode &&
+        order.transferAmount === amount &&
+        order.transferPreviewSignature === previewSignature &&
+        String(order.transferActorId) === String(actorId);
+
+      const transferCode = canReuseCode
+        ? order.transferCode
+        : `POS${crypto.randomUUID().replaceAll('-', '').slice(0, 20).toUpperCase()}`;
+
+      patch({
+        transferCode,
+        transferAmount: amount,
+        transferPreviewSignature: previewSignature,
+        transferActorId: actorId,
+        ...(!canReuseCode ? { paymentReceived: false } : {}),
+      });
+
+      const width = 850;
+      const height = 620;
+
+      const left = Math.max(
+        0,
+        Math.round(window.screen.width / 2 - width / 2)
+      );
+
+      const top = Math.max(
+        0,
+        Math.round(window.screen.height / 2 - height / 2)
+      );
+
+      const params = new URLSearchParams({
+        orderId: String(order.id),
+        code: transferCode,
+        amount: String(amount),
+      });
+
+      window.open(
+        `/admin/pos-qr?${params.toString()}`,
+        '_blank',
+        `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,noopener,noreferrer`
+      );
+
+    } catch (error) {
+      setCheckoutError(error.message || 'Không thể mở mã QR thanh toán.');
+    }
+  };
   const clearSearch = () => {
     setProductSearch('');
     setCustomerSearch('');
@@ -483,6 +540,20 @@ export default function BanHang() {
   );
 
   const stockIssue = findStockIssue(order.cart);
+
+  const canOpenPosQr =
+  canStartCheckout &&
+  !checkoutBusy &&
+  !checkoutPending &&
+  !receipt &&
+  order.paymentMethod === 'transfer' &&
+  previewReady &&
+  order.cart.length > 0 &&
+  !stockIssue &&
+  !serialIssue &&
+  !order.discount &&
+  Number.isFinite(Number(totals.total)) &&
+  Number(totals.total) > 0;
 
   const transactionMissing =
     order.paymentMethod !== 'cash' && !(order.transactionCode || '').trim();
@@ -1272,12 +1343,30 @@ export default function BanHang() {
                     key={id}
                     aria-pressed={order.paymentMethod === id}
                     className={order.paymentMethod === id ? 'is-selected' : ''}
-                    onClick={() => patch({ paymentMethod: id })}
+                    onClick={() => {
+                      if (order.paymentMethod === id) return;
+
+                      patch({
+                        paymentMethod: id,
+                        paymentReceived: false,
+                        transactionCode: '',
+                      });
+                    }}
                   >
                     ○ {label}
                   </button>
                 ))}
               </div>
+              {order.paymentMethod === 'transfer' && (
+                <button
+                  type="button"
+                  className="pos-qr-reopen-btn"
+                  disabled={!canOpenPosQr}
+                  onClick={openPosQrPopup}
+                >
+                  <QrCode size={14} /> Xem mã QR thanh toán
+                </button>
+              )}
             </section>
             <label className="pos-block pos-field">
               <span>{order.paymentMethod === 'cash' ? 'Tiền khách đưa' : 'Số tiền đã nhận'}</span>

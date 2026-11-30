@@ -1566,6 +1566,7 @@ function ReturnDetail({ returnId }) {
   const access = useAdminPermissions()?.access;
   const canReceiveReturn = hasAdminPermission(access, 'khach_tra_hang', 'sua');
   const canRefundReturn = hasSystemAdminPermission(access, 'khach_tra_hang', 'sua');
+  const canViewOrders = hasAdminPermission(access, 'don_hang', 'xem');
 
   // All Hooks at top level
   const [activeTab, setActiveTab] = useState('TONG_QUAN');
@@ -1953,13 +1954,16 @@ function ReturnDetail({ returnId }) {
         <div className="w-shell-actions admin-page-actions">
           <AdminPageAction icon="back" onClick={() => navigate(LIST_ROUTE)}>Danh sách</AdminPageAction>
           <AdminPageAction icon="reload" onClick={handleReload}>Tải lại</AdminPageAction>
-          {detail.don_hang?.id && (
-            <AdminPageAction
-              icon="open"
-              onClick={() => navigate(`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`)}
+          {canViewOrders && detail.don_hang?.id && (
+            <a
+              href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-shell-button"
+              style={{ textDecoration: 'none' }}
             >
-              Xem đơn gốc
-            </AdminPageAction>
+              <ExternalLink size={15} /> Xem đơn gốc
+            </a>
           )}
           {canReceiveReturn && statusVal === 'CHO_TIEP_NHAN' && (
             <AdminPageAction
@@ -2170,16 +2174,21 @@ function ReturnDetail({ returnId }) {
                       ],
                       [
                         'Đơn mua hàng gốc',
-                        <span
-                          className="kth-code-pill kth-code-pill--order"
-                          onClick={() =>
-                            detail.don_hang?.id &&
-                            navigate(`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`)
-                          }
-                          style={{ cursor: detail.don_hang?.id ? 'pointer' : 'default' }}
-                        >
-                          {orderCode} {detail.don_hang?.id && <ExternalLink size={12} />}
-                        </span>,
+                        canViewOrders && detail.don_hang?.id ? (
+                          <a
+                            href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="kth-code-pill kth-code-pill--order"
+                            style={{ textDecoration: 'none' }}
+                          >
+                            {orderCode} <ExternalLink size={12} />
+                          </a>
+                        ) : (
+                          <span className="kth-code-pill kth-code-pill--order">
+                            {orderCode}
+                          </span>
+                        ),
                       ],
                       [
                         'Người liên hệ',
@@ -2307,7 +2316,22 @@ function ReturnDetail({ returnId }) {
               </div>
               <WarrantyFields
                 fields={[
-                  ['Đơn mua hàng', orderCode],
+                  [
+                    'Đơn mua hàng',
+                    canViewOrders && detail.don_hang?.id ? (
+                      <a
+                        href={`${ORDER_DETAIL_ROUTE}/${detail.don_hang.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="kth-code-pill kth-code-pill--order"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        {orderCode} <ExternalLink size={12} />
+                      </a>
+                    ) : (
+                      orderCode
+                    ),
+                  ],
                   ['Lý do trả', detail.ly_do_tra || '—'],
                 ]}
               />
