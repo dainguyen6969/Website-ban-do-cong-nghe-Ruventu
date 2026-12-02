@@ -159,6 +159,12 @@ export const PERMISSION_GROUPS = Object.freeze([
         actions: ['xem', 'them', 'sua'],
       },
       {
+        id: 'hoa_don',
+        label: 'Quản lý hóa đơn',
+        description: 'Tra cứu, sửa thông tin và in hóa đơn nội bộ theo phạm vi hồ sơ nguồn.',
+        actions: ['xem', 'sua', 'in'],
+      },
+      {
         id: 'bao_cao',
         label: 'Báo cáo & Thống kê',
         description: 'Xem và xuất các báo cáo doanh thu, hàng tồn kho',
@@ -334,6 +340,7 @@ const adminRouteModules = [
   ['/admin/khuyen-mai', 'khuyen_mai'],
   ['/admin/bao-hanh', 'bao_hanh'],
   ['/admin/so-quy-tien-mat', 'so_quy'],
+  ['/admin/chung-tu', 'hoa_don'],
   ['/admin/bao-cao', 'bao_cao'],
   ['/admin/tong-quat', 'tong_quat'],
 ];

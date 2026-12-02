@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
+  INVOICE_BILLING_CONFLICT(
+      HttpStatus.CONFLICT, "Thông tin hóa đơn đã thay đổi. Vui lòng tải lại và đối chiếu."),
   INVALID_PRINT_REQUEST(HttpStatus.BAD_REQUEST, "ID hoặc tham số in phiếu không hợp lệ."),
   PRINT_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chứng từ cần in."),
   PRINT_SALES_SLIP_CONFLICT(

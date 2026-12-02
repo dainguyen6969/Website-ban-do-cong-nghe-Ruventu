@@ -982,11 +982,6 @@
   background: #111;
 }
 
-.delivery-list-page .delivery-status-count:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
 .delivery-list-page .delivery-list-error {
   padding: 10px 14px;
   border-bottom: 1px solid #efb5b5;
@@ -1126,56 +1121,6 @@
 .admin-app .delivery-list-page .delivery-list-footer {
   display: block;
   padding: 0;
-}
-
-.delivery-list-page .delivery-status-counts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  min-width: 0;
-  overflow-x: auto;
-  background: #f6f7f9;
-  border-bottom: 1px solid #dce1e7;
-}
-
-.delivery-list-page .delivery-status-caption {
-  flex: none;
-  margin-right: 4px;
-  font-size: 11px;
-  color: #475569;
-}
-
-.delivery-list-page .delivery-status-count {
-  --admin-weight-button: var(--admin-weight-bold, 700);
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 3px 9px;
-  border: 1px solid var(--admin-status-fg, #475569);
-  background: #fff;
-  color: color-mix(in srgb, var(--admin-status-fg, #475569) 78%, #111);
-  white-space: nowrap;
-}
-
-.delivery-list-page .delivery-status-count strong {
-  min-width: 3ch;
-  padding-left: 7px;
-  border-left: 1px solid var(--admin-status-line, #d4d9e1);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.delivery-list-page .delivery-status-count[aria-pressed='true'] {
-  background: var(--admin-status-bg, #eef0f3);
-  box-shadow: inset 0 0 0 1px var(--admin-status-fg, #475569);
-}
-
-.delivery-list-page .delivery-status-count:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
 }
 
 .delivery-list-page .delivery-list-pagination {

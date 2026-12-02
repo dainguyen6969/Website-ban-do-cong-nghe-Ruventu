@@ -1,0 +1,131 @@
+.warranty-invoice-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+
+.warranty-invoice-summary dt {
+  margin-bottom: 4px;
+  color: #535d69;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.warranty-invoice-summary dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: var(--admin-weight-bold, 700);
+}
+
+.warranty-invoice-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.warranty-invoice-actions button {
+  min-block-size: 42px;
+  padding: 6px 8px;
+  border: 1px solid #111;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 11px;
+  font-weight: var(--admin-weight-bold, 700);
+  cursor: pointer;
+}
+
+.warranty-invoice-actions button:hover:not(:disabled) {
+  background: #f4f4f4;
+}
+.warranty-invoice-actions button[aria-pressed='true'] {
+  background: #111;
+  color: #fff;
+}
+.warranty-invoice-actions button[aria-pressed='true']:hover:not(:disabled) {
+  background: #242424;
+}
+.warranty-invoice-actions button:disabled {
+  cursor: not-allowed;
+}
+
+.warranty-invoice-form {
+  display: grid;
+  gap: 12px;
+}
+
+.warranty-invoice-form > fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.warranty-invoice-full-field {
+  grid-column: 1 / -1;
+}
+
+.warranty-invoice-message,
+.warranty-invoice-cancel-note,
+.warranty-invoice-history p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.warranty-invoice-cancel-note {
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--color-brand-red, #e31e24);
+  background: #fff5f5;
+  color: #7f1d1d;
+}
+
+.warranty-invoice-form .invoice-error {
+  white-space: pre-line;
+}
+
+.warranty-invoice-history {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid #ddd;
+}
+
+.warranty-invoice-history ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warranty-invoice-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px;
+  background: #f7f7f7;
+  font-size: 12px;
+}
+
+.warranty-invoice-history li span {
+  color: #535d69;
+}
+.warranty-invoice-source-action {
+  margin-inline-end: auto;
+}
+
+@media (max-width: 600px) {
+  .warranty-invoice-summary,
+  .warranty-invoice-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .warranty-invoice-source-action {
+    flex-basis: 100%;
+  }
+}

@@ -26,7 +26,8 @@ import {
 import './VaiTro.css';
 import AdminPageAction from '../../../../shared/components/ui/AdminPageAction';
 
-const ACTION_LABELS = { xem: 'XEM', them: 'THÊM', sua: 'SỬA', xoa: 'XÓA' };
+const MATRIX_ACTIONS = [...ROLE_ACTIONS, 'in'];
+const ACTION_LABELS = { xem: 'XEM', them: 'THÊM', sua: 'SỬA', xoa: 'XÓA', in: 'IN' };
 
 const EDITABLE_GROUPS = PERMISSION_GROUPS.map((group) => ({
   ...group,
@@ -104,7 +105,7 @@ export default function VaiTro() {
   const actionCounts = useMemo(
     () =>
       Object.fromEntries(
-        ROLE_ACTIONS.map((action) => {
+        MATRIX_ACTIONS.map((action) => {
           const applicable = matrixModules.filter((module) => module.actions.includes(action));
           const checked = applicable.filter((module) =>
             (permissions[module.id] || []).includes(action)
@@ -372,7 +373,7 @@ export default function VaiTro() {
           </section>
           <section className="role-summary">
             <h2>TỔNG QUYỀN ĐÃ CẤP</h2>
-            {ROLE_ACTIONS.map((action) => {
+            {MATRIX_ACTIONS.map((action) => {
               const count = actionCounts[action];
               return (
                 <div className="role-progress" key={action}>
@@ -407,7 +408,7 @@ export default function VaiTro() {
               <thead>
                 <tr>
                   <th>MODULE / CHỨC NĂNG</th>
-                  {ROLE_ACTIONS.map((action) => {
+                  {MATRIX_ACTIONS.map((action) => {
                     const count = actionCounts[action];
                     return (
                       <th key={action}>
@@ -434,7 +435,7 @@ export default function VaiTro() {
                   const collapsed = collapsedGroups.includes(group.id);
                   return [
                     <tr className="role-group" key={`${group.id}-header`}>
-                      <td colSpan="5">
+                      <td colSpan={MATRIX_ACTIONS.length + 1}>
                         <div className="role-group-content">
                           <MatrixCheckbox
                             checked={groupAll}
@@ -484,7 +485,7 @@ export default function VaiTro() {
                                   </div>
                                 </div>
                               </td>
-                              {ROLE_ACTIONS.map((action) => (
+                              {MATRIX_ACTIONS.map((action) => (
                                 <td key={action}>
                                   {module.actions.includes(action) ? (
                                     <MatrixCheckbox

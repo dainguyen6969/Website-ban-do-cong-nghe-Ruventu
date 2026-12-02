@@ -1,0 +1,250 @@
+.invoice-adjustment-dialog {
+  box-sizing: border-box;
+  inline-size: min(576px, calc(100vw - 24px));
+  max-block-size: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 2px solid #111;
+  border-radius: 0;
+  background: #fff;
+  color: #141414;
+  font: inherit;
+  overflow: hidden;
+}
+
+.invoice-adjustment-dialog[data-wide] {
+  inline-size: min(768px, calc(100vw - 24px));
+}
+.invoice-adjustment-dialog[data-wide='value'] {
+  inline-size: min(896px, calc(100vw - 24px));
+}
+.invoice-adjustment-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.invoice-adjustment-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.invoice-adjustment-dialog > header,
+.invoice-adjustment-dialog > footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+}
+
+.invoice-adjustment-dialog > header {
+  justify-content: space-between;
+  background: #111;
+  color: #fff;
+}
+
+.invoice-adjustment-dialog > header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--admin-weight-bold, 700);
+  text-transform: uppercase;
+}
+
+.invoice-adjustment-dialog > header button {
+  inline-size: 28px;
+  block-size: 28px;
+  flex: none;
+  padding: 0;
+  border: 1px solid #666;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.invoice-adjustment-dialog > footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 2px solid #111;
+  background: #f7f7f7;
+}
+
+.invoice-adjustment-body {
+  display: grid;
+  gap: 14px;
+  min-block-size: 0;
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.invoice-adjustment-summary,
+.invoice-adjustment-confirm {
+  margin: 0;
+  padding: 12px;
+  border: 2px solid #111;
+  background: #f8f8f8;
+}
+
+.invoice-adjustment-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 18px;
+  font-size: 12px;
+}
+
+.invoice-adjustment-summary small {
+  display: block;
+  margin-bottom: 4px;
+  color: #535d69;
+}
+.invoice-adjustment-summary .invoice-adjustment-amount {
+  color: var(--color-brand-red-hover, #c9181d);
+}
+.invoice-adjustment-summary a,
+.invoice-adjustment-body .invoice-attachment-link {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.invoice-adjustment-body h3 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.invoice-adjustment-choices,
+.invoice-adjustment-attachments {
+  display: grid;
+  gap: 8px;
+}
+
+.invoice-adjustment-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border: 2px solid #ddd;
+  cursor: pointer;
+}
+
+.invoice-adjustment-choice:has(input:checked) {
+  border-color: #111;
+  background: #fff6f6;
+}
+.invoice-adjustment-choice :is(input, small) {
+  margin-top: 2px;
+}
+.invoice-adjustment-choice small {
+  display: block;
+  font-size: 11px;
+  color: #505963;
+}
+
+.invoice-adjustment-information {
+  width: 100%;
+  border: 2px solid #111;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.invoice-adjustment-information :is(th, td) {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+}
+.invoice-adjustment-information thead th {
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.invoice-adjustment-information tbody th {
+  font-size: 12px;
+}
+.invoice-adjustment-information tbody td {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.invoice-adjustment-information td:last-child {
+  width: 37%;
+}
+
+.invoice-adjustment-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.invoice-adjustment-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.invoice-adjustment-required {
+  color: var(--color-brand-red-hover, #c9181d);
+}
+
+.invoice-adjustment-body
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  padding: 7px 9px;
+  border: 1px solid #b5b5b5;
+  border-radius: 0;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.invoice-adjustment-body textarea {
+  resize: vertical;
+}
+.invoice-adjustment-body :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid var(--color-brand-red, #e31e24);
+  outline-offset: 2px;
+}
+.invoice-adjustment-body input[type='checkbox'],
+.invoice-adjustment-body input[type='radio'] {
+  accent-color: var(--color-brand-red, #e31e24);
+}
+
+.invoice-adjustment-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+}
+.invoice-adjustment-preview {
+  padding: 12px;
+  border-inline-start: 3px solid var(--color-brand-red, #e31e24);
+  background: #f7f7f7;
+}
+.invoice-adjustment-preview p {
+  margin-bottom: 0;
+}
+.invoice-adjustment-dialog .invoice-error {
+  margin: 0;
+}
+.invoice-adjustment-dialog .invoice-adjustment-review-note {
+  display: grid;
+  gap: 6px;
+}
+.invoice-adjustment-attachment-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .invoice-adjustment-fields {
+    grid-template-columns: 1fr;
+  }
+  .invoice-adjustment-dialog > header,
+  .invoice-adjustment-dialog > footer,
+  .invoice-adjustment-body {
+    padding: 12px;
+  }
+}

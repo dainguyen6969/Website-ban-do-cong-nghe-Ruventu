@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS rv_internal_invoice_billing (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id BIGINT NOT NULL,
+  revision BIGINT NOT NULL,
+  request_key CHAR(36) NOT NULL,
+  actor_id BIGINT NOT NULL,
+  before_buyer_name VARCHAR(200) NOT NULL,
+  before_tax_id VARCHAR(40),
+  before_address VARCHAR(255),
+  before_email VARCHAR(254),
+  buyer_name VARCHAR(200) NOT NULL,
+  tax_id VARCHAR(40),
+  address VARCHAR(255),
+  email VARCHAR(254),
+  reason VARCHAR(1000) NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  UNIQUE KEY uk_invoice_billing_revision (order_id, revision),
+  UNIQUE KEY uk_invoice_billing_request (order_id, request_key),
+  FOREIGN KEY (order_id) REFERENCES don_hang(id),
+  FOREIGN KEY (actor_id) REFERENCES nguoi_dung(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

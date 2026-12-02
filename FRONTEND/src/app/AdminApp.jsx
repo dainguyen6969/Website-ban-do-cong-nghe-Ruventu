@@ -37,6 +37,8 @@ const TaoKhuyenMai = lazy(() => import('../features/admin/promotions/pages/TaoKh
 const ChiTietKhuyenMai = lazy(() => import('../features/admin/promotions/pages/ChiTietKhuyenMai'));
 const BanHang = lazy(() => import('../features/admin/sales/pages/BanHang'));
 const TongQuat = lazy(() => import('../features/admin/overview/pages/TongQuat'));
+const QuanLyHoaDon = lazy(() => import('../features/admin/documents/InvoiceDirectory'));
+const QuanLyPhieu = lazy(() => import('../features/admin/documents/VoucherDirectory'));
 const TongQuanQuy = lazy(() => import('../features/admin/cashbook/pages/TongQuanQuy'));
 const SoQuy = lazy(() => import('../features/admin/cashbook/pages/SoQuy'));
 const DanhSachPhieuThu = lazy(() => import('../features/admin/cashbook/pages/DanhSachPhieuThu'));
@@ -362,6 +364,13 @@ function AdminShell() {
                         element={<PlaceholderPage title="Tính năng đang phát triển" />}
                       />
 
+                      <Route
+                        path="/admin/chung-tu"
+                        element={<Navigate to="/admin/chung-tu/hoa-don" replace />}
+                      />
+                      <Route path="/admin/chung-tu/hoa-don" element={<QuanLyHoaDon />} />
+                      <Route path="/admin/chung-tu/hoa-don/:kind/:id" element={<QuanLyHoaDon />} />
+                      <Route path="/admin/chung-tu/phieu" element={<QuanLyPhieu />} />
                       <Route path="/admin/bao-cao" element={<PlaceholderPage title="Báo cáo" />} />
                       <Route
                         path="/admin/bao-hanh/danh-sach"

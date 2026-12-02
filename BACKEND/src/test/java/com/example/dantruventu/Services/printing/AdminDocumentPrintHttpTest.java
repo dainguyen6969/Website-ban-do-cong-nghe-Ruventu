@@ -137,6 +137,8 @@ class AdminDocumentPrintHttpTest {
     var users = context.getBean(NguoiDungRepository.class);
     for (String token : List.of("admin", "customer", "employee", "blocked")) {
       long userId = List.of("admin", "customer", "employee", "blocked").indexOf(token) + 1L;
+      String roleCode =
+          "customer".equals(token) ? "USER" : "employee".equals(token) ? "EMPLOYEE" : "ADMIN";
       when(jwt.isAccessTokenValid(token)).thenReturn(true);
       when(jwt.getUserIdFromToken(token)).thenReturn(userId);
       when(users.findByIdWithVaiTro(userId))
@@ -151,10 +153,8 @@ class AdminDocumentPrintHttpTest {
                       .vaiTro(
                           VaiTro.builder()
                               .id(userId)
-                              .tenVaiTro(
-                                  "customer".equals(token)
-                                      ? "USER"
-                                      : "employee".equals(token) ? "EMPLOYEE" : "ADMIN")
+                              .maVaiTro(roleCode)
+                              .tenVaiTro(roleCode)
                               .build())
                       .build()));
     }
