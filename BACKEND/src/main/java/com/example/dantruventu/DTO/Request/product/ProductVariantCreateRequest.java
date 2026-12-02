@@ -3,6 +3,7 @@ package com.example.dantruventu.DTO.Request.product;
 import com.example.dantruventu.DTO.catalog.CatalogFields.AttributeInput;
 import com.example.dantruventu.Entity.PhienBanSanPham;
 import com.example.dantruventu.Error.CatalogException;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
@@ -15,7 +16,6 @@ import tools.jackson.databind.JsonNode;
 
 @Getter
 @Setter
-@NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class ProductVariantCreateRequest {
@@ -70,6 +70,11 @@ public class ProductVariantCreateRequest {
   @NotNull(message = "thuoc_tinh_phien_ban không được null")
   @Size(max = 100)
   private List<@NotNull @Valid AttributeInput> thuocTinhPhienBan = List.of();
+
+  @JsonCreator
+  public ProductVariantCreateRequest() {
+    this.thuocTinhPhienBan = List.of();
+  }
 
   @JsonSetter("kich_thuoc_dong_goi")
   public void readPackageDimensions(JsonNode value) {
