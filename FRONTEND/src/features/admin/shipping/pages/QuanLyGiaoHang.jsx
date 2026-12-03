@@ -20,6 +20,7 @@ import OrderModal from '../../orders/components/OrderModal';
 import { OrderDeliveryBadge, OrderStateBadge } from '../../orders/pages/DanhSachDonHang';
 
 import TablePagination from '../../../../shared/components/ui/TablePagination';
+import TableStatusFilters from '../../../../shared/components/ui/TableStatusFilters';
 import FilterDropdown, { FormDropdown } from '../../../../shared/components/ui/FilterDropdown';
 import DetailTablePagination from '../../../../shared/components/ui/DetailTablePagination';
 
@@ -499,30 +500,21 @@ function ShipmentList({ canViewAll }) {
         </div>
 
         <footer className="delivery-list-footer admin-table-footer">
-          <div
-            className="delivery-status-counts"
-            role="group"
-            aria-label="Lọc theo trạng thái giao hàng"
-          >
-            <strong className="delivery-status-caption">Trạng thái</strong>
-            {STATUSES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`delivery-status-count delivery-badge--${value}`}
-                aria-pressed={status === value}
-                disabled={state.loading}
-                onClick={() => {
-                  setStatus((current) => (current === value ? '' : value));
-                  setPage(1);
-                }}
-              >
-                <span>{label(value)}</span>
-
-                <strong>{state.loading ? '—' : (state.counts?.[value] ?? '—')}</strong>
-              </button>
-            ))}
-          </div>
+          <TableStatusFilters
+            label="Lọc theo trạng thái giao hàng"
+            items={STATUSES.map((key) => ({
+              key,
+              text: label(key),
+              count: state.counts?.[key],
+              className: `delivery-badge--${key}`,
+            }))}
+            value={status}
+            loading={state.loading}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
+          />
 
           <fieldset
             className="delivery-list-pagination"

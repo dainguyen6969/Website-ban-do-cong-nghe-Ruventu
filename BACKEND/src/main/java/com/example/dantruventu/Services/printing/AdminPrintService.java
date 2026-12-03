@@ -3,6 +3,8 @@ package com.example.dantruventu.Services.printing;
 import com.example.dantruventu.Enum.LoaiPhieuThuChi;
 import com.example.dantruventu.Error.AppException;
 import com.example.dantruventu.Error.ErrorCode;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,24 @@ public class AdminPrintService {
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public byte[] render(Kind kind, Long id) {
+    return render(kind, id, null);
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public byte[] renderSalesInvoice(Long orderId, PrintDocument.Section billing) {
+    return render(Kind.SALES_INVOICE, orderId, billing);
+  }
+
+  public byte[] renderAdjustment(PrintDocument document) {
+    try {
+      return renderer.render(document);
+    } catch (Exception exception) {
+      log.error("Không tạo được PDF cho điều chỉnh {}", document.number(), exception);
+      throw new AppException(ErrorCode.PRINT_PDF_FAILED);
+    }
+  }
+
+  private byte[] render(Kind kind, Long id, PrintDocument.Section billing) {
     try {
       PrintDocument document =
           switch (kind) {
@@ -44,6 +64,18 @@ public class AdminPrintService {
             case SALES_SLIP -> salesSlipSource.load(id);
             case SALES_INVOICE -> salesInvoiceSource.load(id);
           };
+      if (billing != null) {
+        var sections = new ArrayList<>(document.sections());
+        sections.add(1, billing);
+        document =
+            new PrintDocument(
+                document.title(),
+                document.number(),
+                List.copyOf(sections),
+                document.notes(),
+                document.signatories(),
+                document.cancelled());
+      }
       return renderer.render(document);
     } catch (AppException exception) {
       throw exception;

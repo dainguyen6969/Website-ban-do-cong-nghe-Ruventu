@@ -26,13 +26,12 @@ export default function TablePagination({
   const handlePageSizeSelect = (newSize) => {
     const sizeVal = Number(newSize);
     if (onPageSizeChange) {
+      // Let controlled tables update the page size and reset the page together.
       onPageSizeChange(sizeVal);
-    } else {
-      setInternalPageSize(sizeVal);
+      return;
     }
-    if (onPageChange) {
-      onPageChange(1);
-    }
+    setInternalPageSize(sizeVal);
+    onPageChange?.(1);
   };
 
   const normalizedPageSizeOptions = pageSizeOptions

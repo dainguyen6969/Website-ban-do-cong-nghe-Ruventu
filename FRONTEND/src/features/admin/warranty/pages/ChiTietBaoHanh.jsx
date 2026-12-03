@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AdminLink from '../../../../shared/components/ui/AdminLink';
 import LoadingSpinner from '../../../../shared/components/ui/LoadingSpinner';
 import {
@@ -310,14 +310,16 @@ function WarrantyDetail({ id }) {
   const [data, setData] = useState(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState('');
-  const [tab, setTab] = useState(0);
+  const [search] = useSearchParams();
+  const openInvoice = search.get('muc') === 'hoa-don';
+  const [tab, setTab] = useState(() => (openInvoice ? 2 : 0));
   const [locked, setLocked] = useState(false);
   const [page, setPage] = useState(1),
     [reload, setReload] = useState(0);
   const [quoteVersion, setQuoteVersion] = useState(null),
-    [form, setForm] = useState(null),
+    [chosenForm, setForm] = useState(),
     [drafts, setDrafts] = useState({});
-  const [recordGroupKey, setRecordGroupKey] = useState(null);
+  const [recordGroupKey, setRecordGroupKey] = useState(() => (openInvoice ? 'invoice' : null));
   const [message, setMessage] = useState(''),
     [lastResult, setLastResult] = useState(null);
 
@@ -559,6 +561,11 @@ function WarrantyDetail({ id }) {
     </button>
   );
 
+  const cancelInvoice = actions.find((item) => item.key === 'INVOICE_HUY');
+  const requestedCancel = openInvoice && invoice && search.get('huyHoaDon') === String(invoice.id);
+  const form = chosenForm === undefined && requestedCancel && !unavailable(cancelInvoice)
+    ? formEntry(cancelInvoice, quote)
+    : chosenForm;
   const formQuote = form
     ? data.bao_gia.find((item) => item.phien_ban === Number(form.version))
     : null;

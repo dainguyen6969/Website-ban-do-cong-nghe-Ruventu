@@ -1,0 +1,130 @@
+.invoice-value-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.invoice-value-fields h3,
+.invoice-value-impact h3 {
+  margin: 0;
+  color: #111;
+  font-size: calc(12px * var(--project-font-scale, 1));
+  font-weight: var(--admin-weight-bold, 700);
+  text-transform: uppercase;
+}
+
+.invoice-value-fields .admin-page-action-btn {
+  justify-self: start;
+}
+
+.admin-app .invoice-value-fields .invoice-value-table {
+  min-width: 0;
+  max-height: none;
+  border: 1px solid #dedede;
+  overflow-x: auto;
+}
+
+.invoice-value-table > table {
+  min-width: 460px;
+}
+
+.admin-app .invoice-value-fields .invoice-value-table > table :is(td, th) {
+  height: auto;
+  padding: 8px 10px;
+}
+
+.invoice-value-table th {
+  text-transform: uppercase;
+}
+
+.admin-app .invoice-value-fields .invoice-value-table > table :is(td, th):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.invoice-value-table td:first-child {
+  width: 42%;
+  overflow-wrap: anywhere;
+}
+
+.invoice-value-extra,
+.invoice-value-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.invoice-value-number {
+  justify-content: flex-end;
+}
+
+.invoice-value-number span {
+  color: #545e6a;
+}
+
+.invoice-value-table input,
+.invoice-value-extra button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 32px;
+  border: 1px solid #c8c8c8;
+  border-radius: 0;
+  padding: 5px 8px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+}
+
+.invoice-value-number input {
+  width: 104px;
+  text-align: right;
+}
+
+.invoice-value-extra input {
+  width: 100%;
+}
+
+.invoice-value-extra button {
+  min-width: 32px;
+  cursor: pointer;
+}
+
+.invoice-value-table :is(input, button):focus-visible {
+  outline: 2px solid var(--invoice-accent, #e31e24);
+  outline-offset: -2px;
+}
+
+.invoice-value-impact {
+  border: 1px solid #dedede;
+  background: #f7f7f7;
+}
+
+.invoice-value-impact h3 {
+  padding: 9px 12px;
+  background: #111;
+  color: #fff;
+}
+
+.invoice-value-impact dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(162px, 100%), 1fr));
+  gap: 12px 10px;
+  padding: 12px;
+  margin: 0;
+}
+
+.invoice-value-impact dt {
+  color: #545e6a;
+}
+
+.invoice-value-impact dd {
+  margin: 3px 0 0;
+  color: #111;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--admin-weight-bold, 700);
+}
+
+.invoice-value-impact .invoice-value-delta {
+  color: var(--invoice-accent-ink, #c9181d);
+}

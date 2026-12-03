@@ -67,6 +67,7 @@ public class AdminRoleService {
           Map.entry("khuyen_mai", CRUD),
           Map.entry("bao_hanh", List.of("xem", "them", "sua")),
           Map.entry("so_quy", List.of("xem", "them", "sua")),
+          Map.entry("hoa_don", List.of("xem", "sua", "in")),
           Map.entry("bao_cao", List.of("xem")));
 
   private static final Map<String, List<String>> ADMIN_ONLY_ACTIONS =

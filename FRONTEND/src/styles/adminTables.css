@@ -236,6 +236,61 @@
   gap: 4px;
 }
 
+.admin-app .admin-table-status-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  min-width: 0;
+  overflow-x: auto;
+  background: #f6f7f9;
+  border-bottom: 1px solid #dce1e7;
+}
+
+.admin-app .admin-table-status-caption {
+  flex: none;
+  margin-right: 4px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.admin-app .admin-table-status-filter {
+  --admin-weight-button: var(--admin-weight-bold, 700);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 3px 9px;
+  border: 1px solid var(--admin-status-fg, #475569);
+  background: #fff;
+  color: color-mix(in srgb, var(--admin-status-fg, #475569) 78%, #111);
+  white-space: nowrap;
+}
+
+.admin-app .admin-table-status-filter strong {
+  min-width: 3ch;
+  padding-left: 7px;
+  border-left: 1px solid var(--admin-status-line, #d4d9e1);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.admin-app .admin-table-status-filter[aria-pressed='true'] {
+  background: var(--admin-status-bg, #eef0f3);
+  box-shadow: inset 0 0 0 1px var(--admin-status-fg, #475569);
+}
+
+.admin-app .admin-table-status-filter:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.admin-app .admin-table-status-filter:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .admin-list-content {
   width: 100%;
   min-width: 0;
@@ -391,7 +446,7 @@ a.admin-list-detail-action {
 @layer admin-status-badges {
   .admin-app
     :where(
-      [data-admin-status],
+      [data-admin-status]:not(.admin-table-status-filter),
       .order-state-badge,
       .order-badge,
       .waiting-badge,

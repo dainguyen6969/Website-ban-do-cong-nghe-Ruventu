@@ -338,6 +338,17 @@ const menuItems = [
     ],
   },
   {
+    id: 'chung-tu',
+    label: 'Quản lý chứng từ',
+    icon: IconDonHang,
+    path: '/admin/chung-tu',
+    expandable: true,
+    subItems: [
+      { id: 'hoa-don', label: 'Quản lý hóa đơn', path: '/admin/chung-tu/hoa-don' },
+      { id: 'phieu', label: 'Quản lý phiếu', path: '/admin/chung-tu/phieu' },
+    ],
+  },
+  {
     id: 'bao-cao',
     label: 'Báo cáo',
     icon: IconBaoCao,
