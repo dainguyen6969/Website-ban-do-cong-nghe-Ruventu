@@ -30,7 +30,8 @@ class InvoiceAdjustmentServiceTest {
   @Test
   void approvalDoesNotApplyAndTerminalStatesCannotBeReopened() {
     assertEquals(DA_PHE_DUYET, InvoiceAdjustmentService.transition(CHO_PHE_DUYET, APPROVE));
-    assertThrows(AppException.class, () -> InvoiceAdjustmentService.transition(CHO_PHE_DUYET, APPLY));
+    assertThrows(
+        AppException.class, () -> InvoiceAdjustmentService.transition(CHO_PHE_DUYET, APPLY));
     assertEquals(DA_AP_DUNG, InvoiceAdjustmentService.transition(DA_PHE_DUYET, APPLY));
     assertThrows(AppException.class, () -> InvoiceAdjustmentService.transition(DA_AP_DUNG, APPLY));
     assertThrows(AppException.class, () -> InvoiceAdjustmentService.transition(TU_CHOI, SUBMIT));
@@ -46,12 +47,20 @@ class InvoiceAdjustmentServiceTest {
             GIAM_GIA_TRI, List.of(new Line(1L, null, new BigDecimal("20"))), invoice, balances));
     assertThrows(
         AppException.class,
-        () -> InvoiceAdjustmentService.moneyChange(
-            GIAM_GIA_TRI, List.of(new Line(1L, null, new BigDecimal("26"))), invoice, balances));
+        () ->
+            InvoiceAdjustmentService.moneyChange(
+                GIAM_GIA_TRI,
+                List.of(new Line(1L, null, new BigDecimal("26"))),
+                invoice,
+                balances));
     assertThrows(
         AppException.class,
-        () -> InvoiceAdjustmentService.moneyChange(
-            MIEN_GIAM, List.of(new Line(null, "Miễn giảm", new BigDecimal("101"))), invoice, balances));
+        () ->
+            InvoiceAdjustmentService.moneyChange(
+                MIEN_GIAM,
+                List.of(new Line(null, "Miễn giảm", new BigDecimal("101"))),
+                invoice,
+                balances));
   }
 
   @Test
@@ -67,8 +76,9 @@ class InvoiceAdjustmentServiceTest {
     when(invoices.find("SALE", 42L))
         .thenReturn(Map.of("applied_adjustment_count", 1L, "effective_amount", BigDecimal.TEN));
     var command =
-        new Command(null, null, null, null, null, null, null, null, null, null, null,
-            null, APPLY, 3L, null);
+        new Command(
+            null, null, null, null, null, null, null, null, null, null, null, null, APPLY, 3L,
+            null);
 
     var error = assertThrows(AppException.class, () -> service.change(actor, 3L, command));
 
@@ -82,10 +92,26 @@ class InvoiceAdjustmentServiceTest {
     when(roles.hasModuleAction(employee, "hoa_don", "sua")).thenReturn(true);
     when(roles.hasModuleAction(employee, "nhap_hang", "xem")).thenReturn(true);
     var command =
-        new Command(TANG_GIA_TRI, null, null, null, null, null, null, null, null, null, null,
-            InvoiceAdjustmentService.Mode.DIRECT, null, null, null);
+        new Command(
+            TANG_GIA_TRI,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            InvoiceAdjustmentService.Mode.DIRECT,
+            null,
+            null,
+            null);
 
-    var error = assertThrows(AppException.class, () -> service.create(employee, "SUPPLIER", 7L, null, command));
+    var error =
+        assertThrows(
+            AppException.class, () -> service.create(employee, "SUPPLIER", 7L, null, command));
 
     assertEquals(ErrorCode.FORBIDDEN, error.getErrorCode());
     verifyNoInteractions(invoices, requests);

@@ -34,11 +34,38 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class InvoiceAdjustmentService {
-  public enum Type { SUA_THONG_TIN, TANG_GIA_TRI, GIAM_GIA_TRI, DIEU_CHINH_VAT, MIEN_GIAM }
-  public enum Mode { DRAFT, SUBMIT, DIRECT }
-  public enum Action { SAVE, SUBMIT, APPROVE, REQUEST_CHANGES, REJECT, APPLY, CANCEL }
+  public enum Type {
+    SUA_THONG_TIN,
+    TANG_GIA_TRI,
+    GIAM_GIA_TRI,
+    DIEU_CHINH_VAT,
+    MIEN_GIAM
+  }
+
+  public enum Mode {
+    DRAFT,
+    SUBMIT,
+    DIRECT
+  }
+
+  public enum Action {
+    SAVE,
+    SUBMIT,
+    APPROVE,
+    REQUEST_CHANGES,
+    REJECT,
+    APPLY,
+    CANCEL
+  }
+
   public enum Status {
-    BAN_NHAP, CHO_PHE_DUYET, YEU_CAU_BO_SUNG, DA_PHE_DUYET, DA_AP_DUNG, TU_CHOI, HUY_YEU_CAU
+    BAN_NHAP,
+    CHO_PHE_DUYET,
+    YEU_CAU_BO_SUNG,
+    DA_PHE_DUYET,
+    DA_AP_DUNG,
+    TU_CHOI,
+    HUY_YEU_CAU
   }
 
   public record Line(Long lineId, @Size(max = 255) String description, BigDecimal amount) {}
@@ -91,14 +118,16 @@ public class InvoiceAdjustmentService {
       Object actor, String kind, long invoiceId, String key, Command command) {
     requireScope(actor, kind, invoiceId, "sua");
     long author = actorId(actor);
-    if (command.mode() == null || command.type() == null) throw invalid("Chọn loại và cách lưu điều chỉnh.");
+    if (command.mode() == null || command.type() == null)
+      throw invalid("Chọn loại và cách lưu điều chỉnh.");
     if (command.mode() == Mode.DIRECT && !roles.isSystemAdmin(actor)) throw forbidden();
     if (key != null && !UUID_TEXT.matcher(key).matches()) throw invalid("Mã yêu cầu không hợp lệ.");
     lockInvoice(kind, invoiceId);
     String hash = key == null ? null : hash(command);
     var replay = key == null ? null : requests.byKey(kind, invoiceId, key);
     if (replay != null) {
-      if (id(replay, "author_id") != author || !hash.equals(replay.get("request_hash"))) throw conflict();
+      if (id(replay, "author_id") != author || !hash.equals(replay.get("request_hash")))
+        throw conflict();
       return display(replay, actor);
     }
     var invoice = requireInvoice(kind, invoiceId);
@@ -120,11 +149,12 @@ public class InvoiceAdjustmentService {
     row.put("request_key", key);
     row.put("request_hash", hash);
     saveFields(row, command, kind, invoiceId);
-    Status status = switch (command.mode()) {
-      case DRAFT -> Status.BAN_NHAP;
-      case SUBMIT -> Status.CHO_PHE_DUYET;
-      case DIRECT -> Status.DA_AP_DUNG;
-    };
+    Status status =
+        switch (command.mode()) {
+          case DRAFT -> Status.BAN_NHAP;
+          case SUBMIT -> Status.CHO_PHE_DUYET;
+          case DIRECT -> Status.DA_AP_DUNG;
+        };
     snapshot(row, invoice, status != Status.BAN_NHAP);
     row.put("status", status.name());
     if (status == Status.DA_AP_DUNG) apply(row, invoiceId, author, true);
@@ -145,7 +175,8 @@ public class InvoiceAdjustmentService {
     var row = requests.lockRequest(id);
     if (row == null) throw notFound();
     boolean admin = roles.isSystemAdmin(actor);
-    if (!admin && (id(row, "author_id") != user || reviewAction(command.action()))) throw forbidden();
+    if (!admin && (id(row, "author_id") != user || reviewAction(command.action())))
+      throw forbidden();
     if (id(row, "revision") != command.revision()) throw conflict();
     Status status = transition(status(row), command.action());
     String note = clean(command.note());
@@ -202,7 +233,8 @@ public class InvoiceAdjustmentService {
       Type type = Type.valueOf(text(applied, "type"));
       for (var line : lines(applied)) {
         if (line.lineId() != null)
-          balances.computeIfPresent(line.lineId(), (key, value) -> value.add(signed(type, line.amount())));
+          balances.computeIfPresent(
+              line.lineId(), (key, value) -> value.add(signed(type, line.amount())));
       }
     }
     return balances;
@@ -213,8 +245,12 @@ public class InvoiceAdjustmentService {
       throw invalid("Chỉ được điều chỉnh thông tin trên hóa đơn bảo hành tại đây.");
     var attachments = command.attachments() == null ? List.<String>of() : command.attachments();
     String prefix = "/api/v1/admin/invoice-adjustment-files/" + kind + "/" + id + "/";
-    if (attachments.stream().anyMatch(url -> url == null || !url.startsWith(prefix)
-        || !UUID_TEXT.matcher(url.substring(prefix.length())).matches())) {
+    if (attachments.stream()
+        .anyMatch(
+            url ->
+                url == null
+                    || !url.startsWith(prefix)
+                    || !UUID_TEXT.matcher(url.substring(prefix.length())).matches())) {
       throw invalid("Tệp đính kèm không thuộc hóa đơn này.");
     }
     var files = attachments.stream().map(url -> url.substring(prefix.length())).distinct().toList();
@@ -252,7 +288,8 @@ public class InvoiceAdjustmentService {
       throw invalid("Cần nhập lý do và xác nhận điều chỉnh.");
     if (type == Type.SUA_THONG_TIN) {
       if (row.get("buyer_name") == null) throw invalid("Nhập tên người mua hoặc đơn vị.");
-      if (INFO.stream().allMatch(field -> Objects.equals(row.get(field), row.get("before_" + field))))
+      if (INFO.stream()
+          .allMatch(field -> Objects.equals(row.get(field), row.get("before_" + field))))
         throw invalid("Nhập thông tin thay đổi.");
       return;
     }
@@ -270,8 +307,13 @@ public class InvoiceAdjustmentService {
       var previous = invoices.billing(invoiceId);
       long next = previous == null ? 1 : previous.revision() + 1;
       invoices.appendBilling(
-          invoiceId, next, UUID.randomUUID().toString(), user, billing(row, "before_"),
-          billing(row, ""), text(row, "reason"));
+          invoiceId,
+          next,
+          UUID.randomUUID().toString(),
+          user,
+          billing(row, "before_"),
+          billing(row, ""),
+          text(row, "reason"));
       row.put("billing_revision", next);
     }
   }
@@ -284,21 +326,28 @@ public class InvoiceAdjustmentService {
     var total = BigDecimal.ZERO.setScale(2);
     for (var line : lines) {
       var amount = line.amount();
-      if (amount == null || amount.signum() == 0 || !fitsMoney(amount)
+      if (amount == null
+          || amount.signum() == 0
+          || !fitsMoney(amount)
           || (type != Type.DIEU_CHINH_VAT && amount.signum() < 0))
         throw invalid("Số tiền điều chỉnh của từng dòng không hợp lệ.");
       BigDecimal change = signed(type, amount);
       if (line.lineId() == null) {
-        if (clean(line.description()) == null) throw invalid("Nhập diễn giải cho dòng điều chỉnh chung.");
+        if (clean(line.description()) == null)
+          throw invalid("Nhập diễn giải cho dòng điều chỉnh chung.");
       } else {
         var balance = balances.get(line.lineId());
-        if (!seen.add(line.lineId()) || balance == null || !fitsMoney(balance.add(change))
+        if (!seen.add(line.lineId())
+            || balance == null
+            || !fitsMoney(balance.add(change))
             || balance.add(change).signum() < 0)
           throw invalid("Dòng điều chỉnh trùng, không thuộc hóa đơn hoặc vượt giá trị còn lại.");
       }
       total = total.add(change);
     }
-    if (total.signum() == 0 || !fitsMoney(total) || !fitsMoney(invoice.add(total))
+    if (total.signum() == 0
+        || !fitsMoney(total)
+        || !fitsMoney(invoice.add(total))
         || invoice.add(total).signum() < 0)
       throw invalid("Tổng điều chỉnh không hợp lệ hoặc vượt giá trị hóa đơn.");
     return total;
@@ -315,15 +364,16 @@ public class InvoiceAdjustmentService {
   }
 
   static Status transition(Status current, Action action) {
-    Status next = switch (action) {
-      case SAVE -> editable(current) ? current : null;
-      case SUBMIT -> editable(current) ? Status.CHO_PHE_DUYET : null;
-      case APPROVE -> current == Status.CHO_PHE_DUYET ? Status.DA_PHE_DUYET : null;
-      case REQUEST_CHANGES -> current == Status.CHO_PHE_DUYET ? Status.YEU_CAU_BO_SUNG : null;
-      case REJECT -> current == Status.CHO_PHE_DUYET ? Status.TU_CHOI : null;
-      case APPLY -> current == Status.DA_PHE_DUYET ? Status.DA_AP_DUNG : null;
-      case CANCEL -> cancellable(current) ? Status.HUY_YEU_CAU : null;
-    };
+    Status next =
+        switch (action) {
+          case SAVE -> editable(current) ? current : null;
+          case SUBMIT -> editable(current) ? Status.CHO_PHE_DUYET : null;
+          case APPROVE -> current == Status.CHO_PHE_DUYET ? Status.DA_PHE_DUYET : null;
+          case REQUEST_CHANGES -> current == Status.CHO_PHE_DUYET ? Status.YEU_CAU_BO_SUNG : null;
+          case REJECT -> current == Status.CHO_PHE_DUYET ? Status.TU_CHOI : null;
+          case APPLY -> current == Status.DA_PHE_DUYET ? Status.DA_AP_DUNG : null;
+          case CANCEL -> cancellable(current) ? Status.HUY_YEU_CAU : null;
+        };
     if (next == null) throw conflict();
     return next;
   }
@@ -337,7 +387,9 @@ public class InvoiceAdjustmentService {
   }
 
   private static boolean reviewAction(Action action) {
-    return action == Action.APPROVE || action == Action.REQUEST_CHANGES || action == Action.REJECT
+    return action == Action.APPROVE
+        || action == Action.REQUEST_CHANGES
+        || action == Action.REJECT
         || action == Action.APPLY;
   }
 
@@ -346,11 +398,18 @@ public class InvoiceAdjustmentService {
     result.put("lines", lines(row));
     result.put("attachments", mapper.readValue(text(row, "attachments_payload"), ATTACHMENTS));
     result.put("confirmed", confirmed(row));
-    for (String field : List.of("lines_payload", "attachments_payload", "request_key", "request_hash",
-        "base_applied_count", "billing_revision")) result.remove(field);
+    for (String field :
+        List.of(
+            "lines_payload",
+            "attachments_payload",
+            "request_key",
+            "request_hash",
+            "base_applied_count",
+            "billing_revision")) result.remove(field);
     boolean writer = roles.hasModuleAction(actor, "hoa_don", "sua");
     boolean admin = writer && roles.isSystemAdmin(actor);
-    boolean owner = actor instanceof NguoiDung user && Objects.equals(user.getId(), id(row, "author_id"));
+    boolean owner =
+        actor instanceof NguoiDung user && Objects.equals(user.getId(), id(row, "author_id"));
     result.put("is_request", true);
     result.put("can_review", admin);
     result.put("can_edit", writer && (admin || owner) && editable(status(row)));
@@ -382,12 +441,13 @@ public class InvoiceAdjustmentService {
   private void requireScope(Object actor, String kind, long id, String action) {
     requireModule(actor, action);
     if (id <= 0) throw invalid("Mã hóa đơn không hợp lệ.");
-    String source = switch (kind) {
-      case "SALE" -> "don_hang";
-      case "WARRANTY" -> "bao_hanh";
-      case "SUPPLIER" -> "nhap_hang";
-      default -> throw invalid("Loại hóa đơn không hợp lệ.");
-    };
+    String source =
+        switch (kind) {
+          case "SALE" -> "don_hang";
+          case "WARRANTY" -> "bao_hanh";
+          case "SUPPLIER" -> "nhap_hang";
+          default -> throw invalid("Loại hóa đơn không hợp lệ.");
+        };
     if (!roles.hasModuleAction(actor, source, "xem")) throw forbidden();
   }
 
@@ -402,15 +462,20 @@ public class InvoiceAdjustmentService {
 
   private String hash(Command command) {
     try {
-      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(command)));
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(command)));
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
   }
 
   private static BillingInfo billing(Map<String, Object> row, String prefix) {
-    return new BillingInfo(text(row, prefix + "buyer_name"), text(row, prefix + "tax_id"),
-        text(row, prefix + "address"), text(row, prefix + "email"));
+    return new BillingInfo(
+        text(row, prefix + "buyer_name"),
+        text(row, prefix + "tax_id"),
+        text(row, prefix + "address"),
+        text(row, prefix + "email"));
   }
 
   private static LocalDateTime now() {
@@ -451,7 +516,8 @@ public class InvoiceAdjustmentService {
   }
 
   private static AppException conflict() {
-    return new AppException(ErrorCode.CONFLICT, "Yêu cầu hoặc hóa đơn đã thay đổi. Vui lòng tải lại và đối chiếu.");
+    return new AppException(
+        ErrorCode.CONFLICT, "Yêu cầu hoặc hóa đơn đã thay đổi. Vui lòng tải lại và đối chiếu.");
   }
 
   private static AppException forbidden() {

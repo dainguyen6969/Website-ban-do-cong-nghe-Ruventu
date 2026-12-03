@@ -360,7 +360,8 @@ public class InvoiceReadRepository {
       default -> throw invalid();
     }
     if (!history.invoiceType().isEmpty()) {
-      filter.append("""
+      filter.append(
+          """
           AND (e.kind = :invoiceType
             OR (e.kind = 'WARRANTY' AND :invoiceType = 'BAO_HANH')
             OR (e.kind = 'SUPPLIER' AND :invoiceType = 'NHA_CUNG_CAP')
@@ -372,12 +373,18 @@ public class InvoiceReadRepository {
       args.addValue("invoiceType", history.invoiceType());
     }
     String people = " FROM (" + EVENTS + ") e WHERE e.kind IN (:kinds)";
-    var creators = jdbc.queryForList(
-        "SELECT DISTINCT author_id AS id, author AS name" + people
-            + " AND author_id IS NOT NULL ORDER BY name, id", args);
-    var reviewers = jdbc.queryForList(
-        "SELECT DISTINCT approver_id AS id, approver AS name" + people
-            + " AND approver_id IS NOT NULL ORDER BY name, id", args);
+    var creators =
+        jdbc.queryForList(
+            "SELECT DISTINCT author_id AS id, author AS name"
+                + people
+                + " AND author_id IS NOT NULL ORDER BY name, id",
+            args);
+    var reviewers =
+        jdbc.queryForList(
+            "SELECT DISTINCT approver_id AS id, approver AS name"
+                + people
+                + " AND approver_id IS NOT NULL ORDER BY name, id",
+            args);
     person(filter, args, "e.author_id", "historyCreator", history.creator());
     person(filter, args, "e.approver_id", "historyReviewer", history.reviewer());
     var summary =
@@ -391,27 +398,24 @@ public class InvoiceReadRepository {
               COALESCE(SUM(e.status = 'TU_CHOI'),0) AS TU_CHOI,
               COALESCE(SUM(e.status = 'HUY_YEU_CAU'),0) AS HUY_YEU_CAU
             FROM (
-            """ + EVENTS + ") e" + filter, args);
+            """
+                + EVENTS
+                + ") e"
+                + filter,
+            args);
     equal(filter, args, "e.status", "requestStatus", history.status());
     String from = " FROM (" + EVENTS + ") e" + filter;
     long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
     int page = clampPage(query.page(), query.size(), total);
     args.addValue("limit", query.size()).addValue("offset", (long) page * query.size());
-    var items = jdbc.queryForList(
+    var items =
+        jdbc.queryForList(
             "SELECT e.*"
                 + from
                 + " ORDER BY e.event_date DESC, e.kind, e.id DESC LIMIT :limit OFFSET :offset",
             args);
     addPurchaseReferences(items, "invoice_id");
-    return new Page(
-        items,
-        summary,
-        creators,
-        reviewers,
-        total,
-        total,
-        page,
-        query.size());
+    return new Page(items, summary, creators, reviewers, total, total, page, query.size());
   }
 
   public Map<String, Object> find(String kind, long id) {
@@ -422,7 +426,8 @@ public class InvoiceReadRepository {
     return results.isEmpty() ? null : results.getFirst();
   }
 
-  private static final String PURCHASE_REFERENCE_JOIN = """
+  private static final String PURCHASE_REFERENCE_JOIN =
+      """
         FROM rv_supplier_document_line a
         JOIN rv_receipt_line l ON l.id = a.receipt_line_id
         JOIN rv_receipt r ON r.id = l.receipt_id
@@ -431,7 +436,8 @@ public class InvoiceReadRepository {
 
   public List<Map<String, Object>> references(long id) {
     return jdbc.queryForList(
-        "SELECT DISTINCT p.id, p.ma_don_nhap AS code " + PURCHASE_REFERENCE_JOIN
+        "SELECT DISTINCT p.id, p.ma_don_nhap AS code "
+            + PURCHASE_REFERENCE_JOIN
             + " WHERE a.document_id = :id ORDER BY p.id",
         new MapSqlParameterSource("id", id));
   }
@@ -439,21 +445,34 @@ public class InvoiceReadRepository {
   private void addPurchaseReferences(List<Map<String, Object>> items, String invoiceColumn) {
     var suppliers = items.stream().filter(item -> "SUPPLIER".equals(item.get("kind"))).toList();
     if (suppliers.isEmpty()) return;
-    var ids = suppliers.stream().map(item -> ((Number) item.get(invoiceColumn)).longValue()).distinct().toList();
+    var ids =
+        suppliers.stream()
+            .map(item -> ((Number) item.get(invoiceColumn)).longValue())
+            .distinct()
+            .toList();
     var byInvoice = new HashMap<Long, List<Map<String, Object>>>();
-    for (var row : jdbc.queryForList(
-        "SELECT DISTINCT a.document_id, p.id, p.ma_don_nhap AS code " + PURCHASE_REFERENCE_JOIN
-            + " WHERE a.document_id IN (:ids) ORDER BY a.document_id, p.ma_don_nhap, p.id",
-        new MapSqlParameterSource("ids", ids))) {
+    for (var row :
+        jdbc.queryForList(
+            "SELECT DISTINCT a.document_id, p.id, p.ma_don_nhap AS code "
+                + PURCHASE_REFERENCE_JOIN
+                + " WHERE a.document_id IN (:ids) ORDER BY a.document_id, p.ma_don_nhap, p.id",
+            new MapSqlParameterSource("ids", ids))) {
       long documentId = ((Number) row.get("document_id")).longValue();
-      byInvoice.computeIfAbsent(documentId, key -> new ArrayList<>())
+      byInvoice
+          .computeIfAbsent(documentId, key -> new ArrayList<>())
           .add(Map.of("id", row.get("id"), "code", row.get("code")));
     }
     for (var item : suppliers) {
-      var references = byInvoice.getOrDefault(((Number) item.get(invoiceColumn)).longValue(), List.of());
+      var references =
+          byInvoice.getOrDefault(((Number) item.get(invoiceColumn)).longValue(), List.of());
       item.put("purchase_references", references);
-      item.put("purchase_codes", references.isEmpty() ? null
-          : references.stream().map(reference -> (String) reference.get("code")).collect(Collectors.joining(", ")));
+      item.put(
+          "purchase_codes",
+          references.isEmpty()
+              ? null
+              : references.stream()
+                  .map(reference -> (String) reference.get("code"))
+                  .collect(Collectors.joining(", ")));
     }
   }
 

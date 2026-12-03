@@ -34,7 +34,8 @@ class AdminInvoiceServiceTest {
     when(roles.hasModuleAction(employee, "bao_hanh", "xem")).thenReturn(true);
     var query =
         new InvoiceReadRepository.Query("", "", "", "", "", "", null, null, "DATE_DESC", 0, 10);
-    service.list(employee, query, "", "", new InvoiceReadRepository.HistoryFilter("", "", "", ""), false);
+    service.list(
+        employee, query, "", "", new InvoiceReadRepository.HistoryFilter("", "", "", ""), false);
     verify(invoices).list(List.of("WARRANTY"), query, "", "");
   }
 
