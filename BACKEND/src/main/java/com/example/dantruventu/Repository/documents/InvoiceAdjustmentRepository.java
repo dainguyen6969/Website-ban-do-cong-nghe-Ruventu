@@ -27,7 +27,8 @@ public class InvoiceAdjustmentRepository {
 
   public List<Map<String, Object>> list(String kind, long id) {
     return jdbc.queryForList(
-        REQUESTS + "WHERE r.kind = :kind AND r.invoice_id = :id ORDER BY r.created_at DESC, r.id DESC",
+        REQUESTS
+            + "WHERE r.kind = :kind AND r.invoice_id = :id ORDER BY r.created_at DESC, r.id DESC",
         Map.of("kind", kind, "id", id));
   }
 
@@ -53,7 +54,8 @@ public class InvoiceAdjustmentRepository {
     String sql =
         switch (kind) {
           case "SALE" -> "SELECT id FROM don_hang WHERE id = :id";
-          case "SUPPLIER" -> "SELECT id FROM rv_supplier_document WHERE id = :id AND kind = 'HOA_DON'";
+          case "SUPPLIER" ->
+              "SELECT id FROM rv_supplier_document WHERE id = :id AND kind = 'HOA_DON'";
           case "WARRANTY" -> "SELECT id FROM hoa_don_bao_hanh WHERE id = :id";
           default -> throw new AppException(ErrorCode.INVALID_DATA);
         };
@@ -101,7 +103,8 @@ public class InvoiceAdjustmentRepository {
         new MapSqlParameterSource(row),
         key,
         new String[] {"id"});
-    return java.util.Objects.requireNonNull(key.getKey(), "Thiếu mã điều chỉnh vừa tạo").longValue();
+    return java.util.Objects.requireNonNull(key.getKey(), "Thiếu mã điều chỉnh vừa tạo")
+        .longValue();
   }
 
   public boolean update(Map<String, Object> row) {

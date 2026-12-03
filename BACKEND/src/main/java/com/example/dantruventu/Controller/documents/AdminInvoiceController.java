@@ -102,7 +102,9 @@ public class AdminInvoiceController {
 
   @PatchMapping("/adjustment-requests/{id}")
   public ApiResponse<Map<String, Object>> changeRequest(
-      @AuthenticationPrincipal Object actor, @PathVariable long id, @Valid @RequestBody Command command) {
+      @AuthenticationPrincipal Object actor,
+      @PathVariable long id,
+      @Valid @RequestBody Command command) {
     return ok(adjustments.change(actor, id, command));
   }
 
@@ -129,10 +131,16 @@ public class AdminInvoiceController {
 
   @GetMapping("/{kind}/{id}/adjustments/{eventCode}/pdf")
   public ResponseEntity<byte[]> adjustmentPdf(
-      @AuthenticationPrincipal Object actor, @PathVariable String kind, @PathVariable long id,
-      @PathVariable String eventCode, @RequestParam(defaultValue = "false") boolean download) {
-    return file(invoices.adjustmentPdf(actor, kind, id, eventCode),
-        "bien-ban-dieu-chinh-" + eventCode + ".pdf", MediaType.APPLICATION_PDF, download);
+      @AuthenticationPrincipal Object actor,
+      @PathVariable String kind,
+      @PathVariable long id,
+      @PathVariable String eventCode,
+      @RequestParam(defaultValue = "false") boolean download) {
+    return file(
+        invoices.adjustmentPdf(actor, kind, id, eventCode),
+        "bien-ban-dieu-chinh-" + eventCode + ".pdf",
+        MediaType.APPLICATION_PDF,
+        download);
   }
 
   public record ExportRequest(String format, List<Long> ids) {}

@@ -69,7 +69,12 @@ public class AdminInvoiceService {
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Page list(
-      Object actor, Query query, String creator, String adjustment, HistoryFilter filters, boolean history) {
+      Object actor,
+      Query query,
+      String creator,
+      String adjustment,
+      HistoryFilter filters,
+      boolean history) {
     require(actor, "xem");
     validate(query);
     if (!List.of("", "YES", "NO").contains(adjustment)) throw invalid();
@@ -183,26 +188,40 @@ public class AdminInvoiceService {
     require(actor, "xem");
     require(actor, "in");
     var invoice = requireInvoice(actor, kind, invoiceId);
-    var event = invoices.adjustments(kind, invoiceId).stream()
-        .filter(row -> eventCode.equals(row.get("event_code")) && "DA_AP_DUNG".equals(row.get("status")))
-        .findFirst().orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không có điều chỉnh đã áp dụng."));
+    var event =
+        invoices.adjustments(kind, invoiceId).stream()
+            .filter(
+                row ->
+                    eventCode.equals(row.get("event_code"))
+                        && "DA_AP_DUNG".equals(row.get("status")))
+            .findFirst()
+            .orElseThrow(
+                () -> new AppException(ErrorCode.NOT_FOUND, "Không có điều chỉnh đã áp dụng."));
     var rows = new ArrayList<List<String>>();
     rows.add(List.of("Hóa đơn gốc", String.valueOf(invoice.get("code"))));
-    for (var field : List.of(
-        List.of("source_code", "Tham chiếu"), List.of("event_date", "Thời điểm lập"),
-        List.of("author", "Người lập"), List.of("approver", "Người duyệt"),
-        List.of("reason", "Lý do"), List.of("basis", "Căn cứ"),
-        List.of("before_amount", "Giá trị trước (đ)"), List.of("after_amount", "Giá trị sau (đ)"),
-        List.of("amount_change", "Chênh lệch (đ)"), List.of("before_buyer_name", "Tên người mua trước"),
-        List.of("buyer_name", "Tên người mua sau"), List.of("tax_id", "Mã số thuế"),
-        List.of("address", "Địa chỉ"), List.of("email", "Email"))) {
+    for (var field :
+        List.of(
+            List.of("source_code", "Tham chiếu"), List.of("event_date", "Thời điểm lập"),
+            List.of("author", "Người lập"), List.of("approver", "Người duyệt"),
+            List.of("reason", "Lý do"), List.of("basis", "Căn cứ"),
+            List.of("before_amount", "Giá trị trước (đ)"),
+                List.of("after_amount", "Giá trị sau (đ)"),
+            List.of("amount_change", "Chênh lệch (đ)"),
+                List.of("before_buyer_name", "Tên người mua trước"),
+            List.of("buyer_name", "Tên người mua sau"), List.of("tax_id", "Mã số thuế"),
+            List.of("address", "Địa chỉ"), List.of("email", "Email"))) {
       var value = event.get(field.getFirst());
-      if (value != null && !value.toString().isBlank()) rows.add(List.of(field.getLast(), value.toString()));
+      if (value != null && !value.toString().isBlank())
+        rows.add(List.of(field.getLast(), value.toString()));
     }
-    return printing.renderAdjustment(new PrintDocument(
-        "BIÊN BẢN ĐIỀU CHỈNH HÓA ĐƠN NỘI BỘ", eventCode,
-        List.of(new Section("ĐIỀU CHỈNH ĐÃ ÁP DỤNG", List.of("Nội dung", "Thông tin"), rows)),
-        List.of(), List.of("Người lập", "Người duyệt"), false));
+    return printing.renderAdjustment(
+        new PrintDocument(
+            "BIÊN BẢN ĐIỀU CHỈNH HÓA ĐƠN NỘI BỘ",
+            eventCode,
+            List.of(new Section("ĐIỀU CHỈNH ĐÃ ÁP DỤNG", List.of("Nội dung", "Thông tin"), rows)),
+            List.of(),
+            List.of("Người lập", "Người duyệt"),
+            false));
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -261,14 +280,18 @@ public class AdminInvoiceService {
       rows.add(List.of("Phiên bản thông tin", String.valueOf(billing.revision())));
     }
     if (invoice.get("financial_adjustment_amount") != null) {
-      rows.add(List.of("Giá trị điều chỉnh đã áp dụng", money(invoice.get("financial_adjustment_amount"))));
-      rows.add(List.of("Giá trị hóa đơn nội bộ sau điều chỉnh", money(invoice.get("effective_amount"))));
+      rows.add(
+          List.of(
+              "Giá trị điều chỉnh đã áp dụng", money(invoice.get("financial_adjustment_amount"))));
+      rows.add(
+          List.of("Giá trị hóa đơn nội bộ sau điều chỉnh", money(invoice.get("effective_amount"))));
       rows.add(List.of("Còn phải thu sau điều chỉnh", money(invoice.get("outstanding"))));
       rows.add(List.of("Còn phải hoàn sau điều chỉnh", money(invoice.get("remaining_refund"))));
     }
     if (rows.isEmpty()) return printing.render(Kind.SALES_INVOICE, id);
     return printing.renderSalesInvoice(
-        id, new Section("THÔNG TIN HÓA ĐƠN NỘI BỘ HIỆN HÀNH", List.of("Nội dung", "Thông tin"), rows));
+        id,
+        new Section("THÔNG TIN HÓA ĐƠN NỘI BỘ HIỆN HÀNH", List.of("Nội dung", "Thông tin"), rows));
   }
 
   private static String money(Object value) {

@@ -41,22 +41,33 @@ public class InvoiceAdjustmentFileController {
       @AuthenticationPrincipal Object actor,
       @PathVariable String kind,
       @PathVariable long invoiceId,
-      @RequestParam("file") MultipartFile file) throws IOException {
-    if (!roles.hasModuleAction(actor, "hoa_don", "sua")) throw new AppException(ErrorCode.FORBIDDEN);
+      @RequestParam("file") MultipartFile file)
+      throws IOException {
+    if (!roles.hasModuleAction(actor, "hoa_don", "sua"))
+      throw new AppException(ErrorCode.FORBIDDEN);
     invoices.detail(actor, kind, invoiceId);
     if (file.isEmpty() || file.getSize() > MAX_BYTES) {
-      throw new AppException(ErrorCode.INVALID_PARAM, "Tệp đính kèm cần có dung lượng từ 1 byte đến 5 MB.");
+      throw new AppException(
+          ErrorCode.INVALID_PARAM, "Tệp đính kèm cần có dung lượng từ 1 byte đến 5 MB.");
     }
     var bytes = file.getBytes();
     String mediaType = verifiedType(bytes);
     String id = UUID.randomUUID().toString();
-    jdbc.update("""
+    jdbc.update(
+        """
         INSERT INTO rv_invoice_adjustment_file (id, invoice_kind, invoice_id, content_type, payload, created_at)
         VALUES (?,?,?,?,?,CURRENT_TIMESTAMP(6))
-        """, id, kind, invoiceId, mediaType, bytes);
-    return ApiResponse.<Map<String, String>>builder().status(200)
+        """,
+        id,
+        kind,
+        invoiceId,
+        mediaType,
+        bytes);
+    return ApiResponse.<Map<String, String>>builder()
+        .status(200)
         .message("Đã lưu tệp đính kèm")
-        .data(Map.of("url", PATH + kind + "/" + invoiceId + "/" + id)).build();
+        .data(Map.of("url", PATH + kind + "/" + invoiceId + "/" + id))
+        .build();
   }
 
   @GetMapping("/{kind}/{invoiceId}/{id}")
@@ -66,18 +77,27 @@ public class InvoiceAdjustmentFileController {
       @PathVariable long invoiceId,
       @PathVariable UUID id) {
     invoices.detail(actor, kind, invoiceId);
-    return jdbc.query("""
+    return jdbc.query(
+        """
         SELECT content_type, payload FROM rv_invoice_adjustment_file WHERE id=? AND invoice_kind=? AND invoice_id=?
-        """, rs -> {
-          if (!rs.next()) throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tệp đính kèm.");
+        """,
+        rs -> {
+          if (!rs.next())
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tệp đính kèm.");
           var bytes = rs.getBytes("payload");
-          return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+          return ResponseEntity.ok()
+              .cacheControl(CacheControl.noStore())
               .contentType(MediaType.parseMediaType(rs.getString("content_type")))
               .contentLength(bytes.length)
-              .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().build().toString())
+              .header(
+                  HttpHeaders.CONTENT_DISPOSITION,
+                  ContentDisposition.attachment().build().toString())
               .header("X-Content-Type-Options", "nosniff")
               .body(bytes);
-        }, id.toString(), kind, invoiceId);
+        },
+        id.toString(),
+        kind,
+        invoiceId);
   }
 
   static String verifiedType(byte[] bytes) {
