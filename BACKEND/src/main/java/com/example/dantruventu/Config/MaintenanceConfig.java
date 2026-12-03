@@ -18,8 +18,11 @@ public class MaintenanceConfig implements WebMvcConfigurer, HandlerInterceptor {
   private final SystemSettingsService settings;
   private static final Set<String> ENTRY_POINTS =
       Set.of(
-          "/api/v1/system-settings/status", "/api/v1/auth/login",
-          "/api/v1/auth/refresh", "/api/v1/auth/logout");
+          "/api/v1/system-settings/status",
+          "/api/v1/auth/login",
+          "/api/v1/auth/refresh",
+          "/api/v1/auth/logout",
+          "/api/v1/orders/qr/sepay");
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {

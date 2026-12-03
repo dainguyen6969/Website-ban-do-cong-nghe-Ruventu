@@ -227,8 +227,19 @@ public class OrderIntakePolicy {
     return received.signum() > 0
         && received
                 .multiply(new BigDecimal("100"))
-                .compareTo(total.multiply(config().getMinimumPaidPercentForReservation()))
+                .compareTo(total.multiply(salesOperations.get().minimumPaidPercentForReservation()))
             >= 0;
+  }
+
+  public BigDecimal minimumWaitingDeposit(BigDecimal total) {
+    BigDecimal percent =
+        salesOperations.get().minimumPaidPercentForReservation().max(BigDecimal.valueOf(30));
+
+    return total
+        .multiply(percent)
+        .movePointLeft(2)
+        .setScale(0, java.math.RoundingMode.CEILING)
+        .min(total);
   }
 
   public boolean autoApprovePartial() {

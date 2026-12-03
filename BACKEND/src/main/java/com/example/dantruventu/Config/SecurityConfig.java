@@ -51,6 +51,9 @@ public class SecurityConfig {
                         org.springframework.http.HttpMethod.POST, "/api/v1/orders/warranty-lookup")
                     .permitAll()
                     .requestMatchers(
+                        org.springframework.http.HttpMethod.POST, "/api/v1/orders/qr/sepay")
+                    .permitAll()
+                    .requestMatchers(
                         "/api/v1/system-settings/status",
                         "/api/v1/auth/register",
                         "/api/v1/auth/otp/resend",

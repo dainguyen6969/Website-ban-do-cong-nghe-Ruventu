@@ -31,7 +31,24 @@ public class SalesOperationsSettings {
       @NotNull @Min(1) @Max(10080) Integer prepareMinutes,
       @NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 2) BigDecimal deliveryFee,
       @NotNull Boolean stockNotificationWebsiteEnabled,
-      @NotNull @Min(1) @Max(8760) Long backorderLongWaitHours) {
+      @NotNull @Min(1) @Max(8760) Long backorderLongWaitHours,
+      @DecimalMin("0") @DecimalMax("100") BigDecimal minimumPaidPercentForReservation) {
+
+    private Values withMinimumPaidPercent(BigDecimal percent) {
+      return new Values(
+          scheduleEnabled,
+          opensAt,
+          closesAt,
+          workingDays,
+          closedDates,
+          reviewMinutes,
+          prepareMinutes,
+          deliveryFee,
+          stockNotificationWebsiteEnabled,
+          backorderLongWaitHours,
+          percent);
+    }
+
     @JsonIgnore
     @AssertTrue(message = "Ca làm việc phải dài ít nhất 1 phút.")
     public boolean isShiftValid() {
@@ -66,7 +83,8 @@ public class SalesOperationsSettings {
             intake.getPrepareMinutes(),
             deliveryFee,
             stockNotification,
-            Math.max(1, longWait.toHours()));
+            Math.max(1, longWait.toHours()),
+            intake.getMinimumPaidPercentForReservation());
     if (!defaults.isShiftValid())
       throw new IllegalStateException("Ca làm việc phải dài ít nhất 1 phút.");
   }
@@ -77,6 +95,11 @@ public class SalesOperationsSettings {
         .stream()
         .findFirst()
         .map(raw -> json.readValue(raw, Values.class))
+        .map(
+            values ->
+                values.minimumPaidPercentForReservation() == null
+                    ? values.withMinimumPaidPercent(defaults.minimumPaidPercentForReservation())
+                    : values)
         .orElse(defaults);
   }
 
@@ -86,6 +109,10 @@ public class SalesOperationsSettings {
   }
 
   public Values save(Values values) {
+    if (values.minimumPaidPercentForReservation() == null) {
+      values = values.withMinimumPaidPercent(get().minimumPaidPercentForReservation());
+    }
+
     var document = json.writeValueAsString(values);
     jdbc.update(
         """
