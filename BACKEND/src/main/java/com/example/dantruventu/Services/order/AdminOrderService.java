@@ -2060,6 +2060,11 @@ public class AdminOrderService {
   }
 
   void recordHistory(DonHang order, String action, String description, PhieuGiaoHang delivery) {
+    recordHistory(order, action, description, delivery, context.actor());
+  }
+
+  private void recordHistory(
+      DonHang order, String action, String description, PhieuGiaoHang delivery, NguoiDung actor) {
 
     if (delivery != null && !Objects.equals(delivery.getDonHang().getId(), order.getId())) {
 
@@ -2071,7 +2076,7 @@ public class AdminOrderService {
     historyRepository.save(
         LichSuXuLyDonHang.builder()
             .donHang(order)
-            .nguoiThucHien(context.actor())
+            .nguoiThucHien(actor)
             .hanhDong(action)
             .moTa(description)
             .ngayThucHien(now())
@@ -2280,13 +2285,75 @@ public class AdminOrderService {
         actor,
         List.of(id, request),
         AdminOrderResponse.Action.class,
-        () -> doConfirmPayment(id, request, actor));
+        () -> doConfirmPayment(lockOrder(id), request, actor));
+  }
+
+  record WaitingQrTerms(BigDecimal total, BigDecimal received, BigDecimal amount) {}
+
+  WaitingQrTerms waitingQrTerms(Long id, BigDecimal requested) {
+    DonHang order = lockOrderForPayment(id);
+    requireOnline(order);
+    requireUnexported(order);
+    validateStoredAmounts(order);
+
+    if (order.getTrangThaiDonHang() != TrangThaiDonHang.CHO_HANG
+        || !"CHUYEN_KHOAN".equals(order.getPhuongThucThanhToan())
+        || waitingCustomerStopped(id)) {
+      throw conflict("Chỉ tạo QR cho đơn chờ hàng chuyển khoản đang tiếp tục xử lý");
+    }
+
+    BigDecimal total = money(order.getTongThanhToan());
+    BigDecimal received = (BigDecimal) requireMoneyEvidence(order).get("so_tien_thuc_thu");
+    BigDecimal remaining = total.subtract(received);
+    if (remaining.signum() <= 0) throw conflict("Đơn đã thu đủ tiền");
+
+    BigDecimal minimum =
+        received.signum() == 0 ? intakePolicy.minimumWaitingDeposit(total) : remaining;
+    BigDecimal amount = requested == null ? minimum : inputMoney(requested);
+
+    if (amount.compareTo(minimum) < 0 || amount.compareTo(remaining) > 0) {
+      throw invalid("Số tiền QR phải từ " + minimum + " đến " + remaining + " đồng");
+    }
+
+    return new WaitingQrTerms(total, received, amount);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void confirmWaitingQr(
+      Long id,
+      BigDecimal total,
+      BigDecimal before,
+      BigDecimal amount,
+      OffsetDateTime at,
+      String reference,
+      NguoiDung actor) {
+    DonHang order = lockOrderForPayment(id);
+    requireOnline(order);
+    validateStoredAmounts(order);
+
+    BigDecimal received = (BigDecimal) requireMoneyEvidence(order).get("so_tien_thuc_thu");
+    if (order.getTrangThaiDonHang() == TrangThaiDonHang.HUY_HANG
+        || !"CHUYEN_KHOAN".equals(order.getPhuongThucThanhToan())
+        || waitingCustomerStopped(id)
+        || total.compareTo(money(order.getTongThanhToan())) != 0
+        || before.compareTo(received) != 0) {
+      throw conflict("Đơn hoặc số tiền đã thu thay đổi sau khi cấp QR");
+    }
+
+    var request = new AdminOrderRequest.Payment();
+    request.setNguonThu("KHACH_HANG");
+    request.setPhuongThucThanhToan("CHUYEN_KHOAN");
+    request.setSoTienThanhToan(amount);
+    request.setNgayThanhToan(at);
+    request.setMaGiaoDichThanhToan(reference);
+    request.setXacNhanDaNhanTien(true);
+    doConfirmPayment(order, request, actor);
   }
 
   private AdminOrderResponse.Action doConfirmPayment(
-      Long id, AdminOrderRequest.Payment request, NguoiDung actor) {
+      DonHang order, AdminOrderRequest.Payment request, NguoiDung actor) {
 
-    DonHang order = lockOrder(id);
+    requireOnline(order);
 
     requireOnline(order);
     validateStoredAmounts(order);
@@ -2381,6 +2448,15 @@ public class AdminOrderService {
 
       if (received.compareTo(remaining) > 0) {
         throw invalid("Số tiền nhận vượt phần chưa được ghi nhận: " + remaining);
+      }
+
+      if (order.getTrangThaiDonHang() == TrangThaiDonHang.CHO_HANG
+          && previousReceived.signum() == 0
+          && received.compareTo(intakePolicy.minimumWaitingDeposit(total)) < 0) {
+        throw invalid(
+            "Khoản thu đầu tiên của đơn chờ hàng phải từ "
+                + intakePolicy.minimumWaitingDeposit(total)
+                + " đồng");
       }
 
       String receiptCode =
@@ -2539,7 +2615,12 @@ public class AdminOrderService {
       throw invalid("Nguồn thu không hợp lệ");
     }
 
-    recordHistory(order, "XAC_NHAN_THU_TIEN", "Ghi nhận thực thu " + receipt.getMaPhieu());
+    recordHistory(
+        order,
+        "XAC_NHAN_THU_TIEN",
+        "Ghi nhận thực thu " + receipt.getMaPhieu(),
+        deliveries.isEmpty() ? null : deliveries.getLast(),
+        actor);
 
     AdminOrderResponse.Action response = action(order);
     response.setPhieuThu(mapper.toCashDocument(receipt, properties.zone()));
@@ -3182,8 +3263,12 @@ public class AdminOrderService {
   }
 
   private DonHang lockOrder(Long id) {
-    validateId(id);
     context.actor();
+    return lockOrderForPayment(id);
+  }
+
+  private DonHang lockOrderForPayment(Long id) {
+    validateId(id);
 
     DonHang order =
         orderRepository.findByIdForUpdate(id).orElseThrow(() -> notFound("Đơn hàng không tồn tại"));

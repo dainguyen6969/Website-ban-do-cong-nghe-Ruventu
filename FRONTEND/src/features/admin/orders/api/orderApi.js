@@ -102,6 +102,17 @@ export const getSerialCandidates = (id, values, signal) =>
 
 export const exportOrder = (id, key, body) => action(id, 'warehouse/export', body, 'POST', key);
 
+export const createWaitingOrderQr = (id, amount) =>
+  adminRequest(`${PATH}/${encodeURIComponent(id)}/payment/qr?${query({ so_tien: amount })}`, {
+    method: 'POST',
+  });
+
+export const getWaitingOrderQr = (id, token, signal) =>
+  adminRequest(`${PATH}/${encodeURIComponent(id)}/payment/qr/${encodeURIComponent(token)}`, {
+    signal,
+    cache: 'no-store',
+  });
+
 export const confirmOrderPayment = (id, key, body) =>
   adminRequest(`${PATH}/${encodeURIComponent(id)}/payment/confirm`, {
     method: 'POST',

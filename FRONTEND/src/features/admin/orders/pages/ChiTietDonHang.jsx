@@ -8,6 +8,8 @@ import {
   cancelOrder,
   canEditOnlineOrder,
   confirmOrderPayment,
+  createWaitingOrderQr,
+  getWaitingOrderQr,
   confirmPickup,
   dateTime,
   exportOrder,
@@ -276,6 +278,10 @@ function OrderDetailView({ orderId }) {
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [dialog, setDialog] = useState(null);
+
+  const [waitingQr, setWaitingQr] = useState(null);
+  const [waitingQrAmount, setWaitingQrAmount] = useState('');
+
   const [detailGroup, setDetailGroup] = useState('overview');
 
   const [options, setOptions] = useState({
@@ -301,6 +307,40 @@ function OrderDetailView({ orderId }) {
   editingRef.current = Boolean((canUseDialog && dialog) || (canOperateOrder && isCancelOpen));
 
   const load = useCallback(() => readerRef.current?.refresh(), []);
+
+  const waitingQrToken = waitingQr?.token;
+  const waitingQrStatus = waitingQr?.status;
+
+  useEffect(() => {
+    if (!canOperateOrder || !waitingQrToken || waitingQrStatus !== 'CHO_CHUYEN_KHOAN') return;
+
+    const controller = new AbortController();
+    let timer;
+
+    const check = async () => {
+      try {
+        const next = await getWaitingOrderQr(orderId, waitingQrToken, controller.signal);
+        if (controller.signal.aborted) return;
+
+        setWaitingQr(next);
+        if (next.status === 'DA_GHI_NHAN') {
+          setWaitingQrAmount('');
+          void load();
+        } else if (next.status === 'CHO_CHUYEN_KHOAN') {
+          timer = setTimeout(check, 3000);
+        }
+      } catch {
+        if (!controller.signal.aborted) timer = setTimeout(check, 5000);
+      }
+    };
+
+    void check();
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [canOperateOrder, orderId, waitingQrToken, waitingQrStatus, load]);
 
   const onRefundEditing = useCallback((value) => {
     refundEditing.current = value;
@@ -1074,7 +1114,8 @@ function OrderDetailView({ orderId }) {
             isShipping &&
             (!activeDelivery || activeDelivery.trang_thai_giao_hang === 'CHO_GIAO') && (
               <div className="order-handover-action">
-                <AdminPageAction compact
+                <AdminPageAction
+                  compact
                   variant="operation"
                   icon="truck"
                   disabled={state.busy || !canStartDelivery}
@@ -1236,6 +1277,56 @@ function OrderDetailView({ orderId }) {
         <div className="order-cod-settlement" role="status">
           <strong>THEO DÕI HÀNG CỦA ĐƠN CHỜ HÀNG</strong>
 
+          {canOperateOrder && canPay && order.phuong_thuc_thanh_toan === 'CHUYEN_KHOAN' && (
+            <div className="order-operation-field">
+              {(!waitingQr || waitingQr.status === 'DA_GHI_NHAN') && (
+                <>
+                  <label>
+                    Số tiền chuyển khoản (đ)
+                    <input
+                      inputMode="numeric"
+                      value={waitingQrAmount}
+                      placeholder="Để trống để hệ thống tự tính"
+                      onChange={(event) =>
+                        setWaitingQrAmount(event.target.value.replace(/\D/g, ''))
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="order-action"
+                    disabled={state.busy}
+                    onClick={() =>
+                      run(async () =>
+                        setWaitingQr(await createWaitingOrderQr(order.id, waitingQrAmount))
+                      )
+                    }
+                  >
+                    TẠO QR CHUYỂN KHOẢN
+                  </button>
+                </>
+              )}
+
+              {waitingQr?.status === 'CHO_CHUYEN_KHOAN' && (
+                <div>
+                  <img src={waitingQr.qrUrl} width={220} alt="Mã QR chuyển khoản đơn chờ hàng" />
+                  <p>
+                    {money(waitingQr.amount)} · Nội dung {waitingQr.code}
+                  </p>
+                  <p role="status">Đang chờ ngân hàng báo có.</p>
+                </div>
+              )}
+
+              {waitingQr?.status === 'DA_GHI_NHAN' && (
+                <p role="status">Đã ghi nhận tiền chuyển khoản.</p>
+              )}
+
+              {waitingQr?.status === 'CAN_DOI_SOAT' && (
+                <p role="alert">Cần đối soát giao dịch {waitingQr.code} trước khi thu tiếp.</p>
+              )}
+            </div>
+          )}
+
           <Link
             className="order-action"
             to={`/admin/don-hang/cho-hang-can-xu-ly?order_id=${order.id}`}
@@ -1361,18 +1452,20 @@ function OrderDetailView({ orderId }) {
       )}
 
       <nav className="w-shell-tabs order-detail-tabs" aria-label="Các nhóm thông tin đơn hàng">
-        {detailGroups.filter(([key]) => key !== 'warranty' || hasWarranty).map(([key, title, Icon, controls]) => (
-          <button
-            type="button"
-            key={key}
-            aria-current={activeGroup === key ? 'page' : undefined}
-            aria-controls={controls}
-            onClick={() => setDetailGroup(key)}
-          >
-            <Icon size={16} aria-hidden="true" />
-            {title}
-          </button>
-        ))}
+        {detailGroups
+          .filter(([key]) => key !== 'warranty' || hasWarranty)
+          .map(([key, title, Icon, controls]) => (
+            <button
+              type="button"
+              key={key}
+              aria-current={activeGroup === key ? 'page' : undefined}
+              aria-controls={controls}
+              onClick={() => setDetailGroup(key)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              {title}
+            </button>
+          ))}
       </nav>
       <div className="order-detail-content">
         <div className="order-detail-main">
@@ -1470,7 +1563,11 @@ function OrderDetailView({ orderId }) {
             </div>
           </Panel>
 
-          <Panel id="order-promotions" title="KHUYẾN MẠI / ƯU ĐÃI" hidden={activeGroup !== 'overview'}>
+          <Panel
+            id="order-promotions"
+            title="KHUYẾN MẠI / ƯU ĐÃI"
+            hidden={activeGroup !== 'overview'}
+          >
             <OrderPromotionSummary order={order} showUsage />
           </Panel>
           <Panel id="order-notes" title="GHI CHÚ" hidden={activeGroup !== 'overview'}>
@@ -1638,7 +1735,11 @@ function OrderDetailView({ orderId }) {
             />
           </Panel>
 
-          <Panel id="order-warehouse" title="ĐÓNG GÓI VÀ XUẤT KHO" hidden={activeGroup !== 'warehouse'}>
+          <Panel
+            id="order-warehouse"
+            title="ĐÓNG GÓI VÀ XUẤT KHO"
+            hidden={activeGroup !== 'warehouse'}
+          >
             <div className="order-fulfillment-grid">
               <div>
                 <span>ĐÓNG GÓI</span>
@@ -1820,7 +1921,11 @@ function OrderDetailView({ orderId }) {
           </Panel>
 
           {hasWarranty && (
-            <Panel id="order-warranty" title="THIẾT BỊ VÀ BẢO HÀNH" hidden={activeGroup !== 'warranty'}>
+            <Panel
+              id="order-warranty"
+              title="THIẾT BỊ VÀ BẢO HÀNH"
+              hidden={activeGroup !== 'warranty'}
+            >
               <div className="order-warranty">
                 {counterInspectionClosed && (
                   <p className="order-note">

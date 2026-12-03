@@ -7,9 +7,11 @@ import com.example.dantruventu.DTO.Response.order.CustomerOrderResponse;
 import com.example.dantruventu.Entity.NguoiDung;
 import com.example.dantruventu.Services.order.BackorderService;
 import com.example.dantruventu.Services.order.CustomerOrderService;
+import com.example.dantruventu.Services.order.QrPayments;
 import com.example.dantruventu.Services.warranty.AdminWarrantyLookupService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -34,6 +37,15 @@ public class CustomerOrderController {
   private final CustomerOrderService customerOrderService;
   private final BackorderService backorders;
   private final AdminWarrantyLookupService warrantyLookupService;
+  private final QrPayments qrPayments;
+
+  @PostMapping("/qr/sepay")
+  public Map<String, Boolean> sepayWebhook(
+      @RequestHeader(name = "Authorization", required = false) String authorization,
+      @RequestBody JsonNode body) {
+    qrPayments.receive(authorization, body);
+    return Map.of("success", true);
+  }
 
   @PostMapping("/stock-notifications")
   public ApiResponse<BackorderService.Result> registerStockNotice(

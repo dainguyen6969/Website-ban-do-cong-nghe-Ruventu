@@ -7,14 +7,13 @@ import com.example.dantruventu.DTO.Response.ApiResponse;
 import com.example.dantruventu.DTO.Response.order.AdminOrderResponse;
 import com.example.dantruventu.DTO.Response.order.AdminSalesResponse;
 import com.example.dantruventu.Enum.*;
-import com.example.dantruventu.Services.order.AdminDeliveryService;
-import com.example.dantruventu.Services.order.AdminOrderService;
-import com.example.dantruventu.Services.order.BackorderService;
-import com.example.dantruventu.Services.order.OrderWebSocket;
+import com.example.dantruventu.Services.order.*;
 import com.example.dantruventu.Services.order.sales.AdminSalesService;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +31,7 @@ public class AdminOrderController {
   private final OrderWebSocket orderWebSocket;
   private final AdminDeliveryService deliveryService;
   private final BackorderService backorders;
+  private final QrPayments qrPayments;
 
   @PostMapping("/{id}/counter-exchange")
   public ApiResponse<AdminOrderResponse.Action> counterExchange(
@@ -289,6 +289,21 @@ public class AdminOrderController {
       @Valid @RequestBody AdminOrderRequest.Export request) {
 
     return ok("Xuất kho thành công", orderService.export(id, idempotencyKey, request));
+  }
+
+  @PostMapping("/{id}/payment/qr")
+  @PreAuthorize("@adminRoleService.hasModuleAction(principal, 'don_hang', 'sua')")
+  public ApiResponse<QrPayments.View> createWaitingQr(
+      @PathVariable("id") Long id,
+      @RequestParam(name = "so_tien", required = false) BigDecimal amount) {
+    return ok("Đã tạo QR chuyển khoản", qrPayments.create(id, amount));
+  }
+
+  @GetMapping("/{id}/payment/qr/{token}")
+  @PreAuthorize("@adminRoleService.hasModuleAction(principal, 'don_hang', 'xem')")
+  public ApiResponse<QrPayments.View> waitingQrStatus(
+      @PathVariable("id") Long id, @PathVariable("token") UUID token) {
+    return ok("Đã đọc trạng thái QR", qrPayments.status(id, token));
   }
 
   @PostMapping("/{id}/payment/confirm")
