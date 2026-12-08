@@ -24,6 +24,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+@lombok.extern.slf4j.Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthRegistrationService {
@@ -186,7 +187,8 @@ public class AuthRegistrationService {
       mailSender.send(message);
 
     } catch (MailException exception) {
-      throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
+      log.warn("Registration OTP email failed: {}", exception.getClass().getSimpleName());
+      throw new AppException(ErrorCode.REGISTRATION_MAIL_UNAVAILABLE);
     }
   }
 

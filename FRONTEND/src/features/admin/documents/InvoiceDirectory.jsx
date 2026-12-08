@@ -17,7 +17,7 @@ import FilterDropdown from '../../../shared/components/ui/FilterDropdown';
 import { useAdminPermissions } from '../../../shared/components/ui/PermissionGate';
 import TablePagination from '../../../shared/components/ui/TablePagination';
 import { formatDateTimeVN } from '../../../shared/services/mutationUtils';
-import { printWarrantyDocument } from '../warranty/components/warrantyPrint';
+import useInvoicePdf from './useInvoicePdf';
 import { BillingChange, InvoiceBillingInfo } from './InvoiceBillingForm';
 import InvoiceAdjustmentFlow, { InvoiceAdjustmentRequest } from './InvoiceAdjustmentFlow';
 import {
@@ -164,56 +164,6 @@ function Badge({ value }) {
   );
 }
 
-function usePdf() {
-  const [state, setState] = useState({});
-  const open = async (url, name, mode, ids) => {
-    if (state.loading) return;
-    const popup = mode === 'preview' ? window.open('', '_blank') : null;
-    if (mode === 'preview' && !popup) {
-      setState({ error: 'Trình duyệt đã chặn cửa sổ xem PDF.' });
-      return;
-    }
-    if (popup) {
-      popup.opener = null;
-      popup.document.title = 'Đang tải PDF';
-    }
-    setState({ loading: true });
-    try {
-      const request = { responseType: 'blob' };
-      if (ids) {
-        request.method = 'POST';
-        request.body = JSON.stringify({ format: name.endsWith('.zip') ? 'zip' : 'pdf', ids });
-      }
-      const blob = await apiRequest(url, request);
-      const file = URL.createObjectURL(blob);
-      if (popup) {
-        popup.location.replace(file);
-      } else {
-        const link = document.createElement('a');
-        link.href = file;
-        link.download = name;
-        link.click();
-      }
-      window.setTimeout(() => URL.revokeObjectURL(file), 120000);
-      setState({});
-    } catch (error) {
-      popup?.close();
-      setState({ error: error.message });
-    }
-  };
-  const printWarranty = async (ticketId, invoiceId) => {
-    if (state.loading) return;
-    setState({ loading: true });
-    try {
-      await printWarrantyDocument(ticketId, 'invoice', invoiceId);
-      setState({});
-    } catch (error) {
-      setState({ error: error.message });
-    }
-  };
-  return { ...state, open, printWarranty };
-}
-
 function InvoiceList() {
   const { access } = useAdminPermissions() || {};
   const [search, setSearch] = useSearchParams();
@@ -223,7 +173,7 @@ function InvoiceList() {
   const [adjusting, setAdjusting] = useState(null);
   const [adjustmentNotice, setAdjustmentNotice] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
-  const pdf = usePdf();
+  const pdf = useInvoicePdf();
   const view = views.some(([key]) => key === search.get('view')) ? search.get('view') : '';
   const history = view === 'HISTORY';
   const params = new URLSearchParams();
@@ -1043,7 +993,7 @@ function InvoiceDetail({ kind, id }) {
     `${api}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
     revision
   );
-  const pdf = usePdf();
+  const pdf = useInvoicePdf();
   const detail = state.data;
   const record = detail?.invoice;
   const earliest = detail?.adjustments.findLast(

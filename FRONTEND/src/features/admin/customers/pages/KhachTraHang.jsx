@@ -211,6 +211,7 @@ function ReturnList() {
         signal
       );
 
+      if (signal.aborted) return;
       if (data) {
         setItems(data.items || []);
         if (data.pagination) {
@@ -218,11 +219,11 @@ function ReturnList() {
         }
       }
     } catch (err) {
-      if (err.name === 'AbortError') return;
+      if (signal.aborted || err.name === 'AbortError') return;
       setError(err?.message || 'Không thể tải danh sách phiếu trả hàng từ máy chủ.');
       setItems([]);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 

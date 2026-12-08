@@ -51,7 +51,7 @@ export default function ChiTietPhieuKiemHang() {
   const [cancelModal, setCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState(false);
-  const [balanceError, setBalanceError] = useState(false);
+  const [balanceError, setBalanceError] = useState('');
   const [balanceSuccess, setBalanceSuccess] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -82,18 +82,24 @@ export default function ChiTietPhieuKiemHang() {
   const difference = check.so_luong_chenh_lech;
   const isOpen = check.trang_thai === 'DANG_KIEM';
 
+  const hasSerialDiscrepancy = check.quan_ly_serial && (
+    !check.kiem_serial ||
+    Boolean(check.kiem_serial.thieu?.length || check.kiem_serial.ngoai_danh_sach?.length)
+  );
+
   const openBalance = () => {
     if (!canFinalizeCheck || !isOpen) return;
 
-    setBalanceError(false);
+    setBalanceError('');
     setBalanceModal(true);
   };
 
   const confirmBalance = async () => {
-    if (!canFinalizeCheck || !isOpen || balanceBusy.current) return;
+    if (!canFinalizeCheck || !isOpen || hasSerialDiscrepancy || balanceBusy.current) return;
 
     balanceBusy.current = true;
     setIsSubmitting(true);
+    setBalanceError('');
 
     try {
       const result = await withIdempotency(
@@ -117,7 +123,7 @@ export default function ChiTietPhieuKiemHang() {
 
       setBalanceModal(false);
     } catch (error) {
-      alert(error.message || 'Không thể cân bằng kho.');
+      setBalanceError(error.message || 'Không thể cân bằng kho.');
     } finally {
       balanceBusy.current = false;
       setIsSubmitting(false);
@@ -391,6 +397,29 @@ export default function ChiTietPhieuKiemHang() {
                 Cân bằng kho sẽ cập nhật tồn thực tế theo số lượng đã kiểm. Sau khi chốt, phiếu
                 không thể sửa hoặc hủy.
               </p>
+              {hasSerialDiscrepancy && (
+                <div className="stock-inline-banner error" role="alert">
+                  <p>Đối soát các mã serial trước khi cân bằng.</p>
+                  {!!check.kiem_serial?.thieu?.length && (
+                    <p>Thiếu: {check.kiem_serial.thieu.join(', ')}</p>
+                  )}
+                  {!!check.kiem_serial?.ngoai_danh_sach?.length && (
+                    <p>Ngoài danh sách: {check.kiem_serial.ngoai_danh_sach.join(', ')}</p>
+                  )}
+                  {canEditCheck && (
+                    <button
+                      type="button"
+                      className="stock-action outline"
+                      onClick={() => navigate(`/kho-hang/kiem-hang/${check.id}/chinh-sua`)}
+                    >
+                      Chỉnh sửa phiếu
+                    </button>
+                  )}
+                </div>
+              )}
+              {balanceError && (
+                <p className="stock-inline-banner error" role="alert">{balanceError}</p>
+              )}
               <footer>
                 <button
                   type="button"
@@ -403,7 +432,7 @@ export default function ChiTietPhieuKiemHang() {
                 <button
                   type="button"
                   className="stock-action black"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || hasSerialDiscrepancy}
                   onClick={confirmBalance}
                 >
                   {isSubmitting ? 'ĐANG XỬ LÝ...' : 'XÁC NHẬN CÂN BẰNG'}

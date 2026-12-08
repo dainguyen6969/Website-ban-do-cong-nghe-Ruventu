@@ -35,6 +35,7 @@ import DocumentPanel from '../../documents/DocumentPanel';
 import { subscribeAdminRealtime } from '../api/orderRealtime';
 import OrderRefundPanel from '../components/OrderRefundPanel';
 import { OrderStateBadge } from './DanhSachDonHang';
+import useInvoicePdf from '../../documents/useInvoicePdf';
 import './ChiTietDonHang.css';
 import OrderModal from '../components/OrderModal';
 import StartDeliveryDialog from '../components/StartDeliveryDialog';
@@ -248,6 +249,9 @@ function OrderDetailView({ orderId }) {
   const navigate = useNavigate();
 
   const access = useAdminPermissions()?.access;
+
+  const invoicePdf = useInvoicePdf();
+  const canPrintInvoice = hasAdminPermission(access, 'hoa_don', 'in');
 
   const canOperateOrder = hasSystemAdminPermission(access, 'don_hang', 'sua');
 
@@ -1058,6 +1062,26 @@ function OrderDetailView({ orderId }) {
         </div>
 
         <div className="order-detail-hero__actions admin-page-actions">
+          {canPrintInvoice && order.loai_don_hang === 'TAI_QUAY' &&
+            order.trang_thai_don_hang === 'HOAN_THANH' && (
+              <button
+                type="button"
+                className="order-action order-action--secondary"
+                disabled={invoicePdf.loading}
+                onClick={() => invoicePdf.open(
+                  `/api/v1/admin/invoices/SALE/${order.id}/pdf`,
+                  `hoa-don-ban-hang-${order.id}.pdf`,
+                  'preview'
+                )}
+              >
+                {invoicePdf.loading ? 'Đang tải PDF…' : 'In lại hóa đơn'}
+              </button>
+            )}
+          {invoicePdf.error && (
+            <p className="order-api-message order-api-message--error" role="alert">
+              {invoicePdf.error}
+            </p>
+          )}
           {canEditOnlineOrder(order) && (
             <Action
               icon="edit"
@@ -1360,7 +1384,7 @@ function OrderDetailView({ orderId }) {
         </div>
       )}
 
-      <nav className="w-shell-tabs order-detail-tabs" aria-label="Các nhóm thông tin đơn hàng">
+      <nav className="order-detail-tabs" aria-label="Các nhóm thông tin đơn hàng">
         {detailGroups.filter(([key]) => key !== 'warranty' || hasWarranty).map(([key, title, Icon, controls]) => (
           <button
             type="button"
@@ -2016,6 +2040,9 @@ function OrderDetailView({ orderId }) {
                 autoFocus
               />
             </div>
+            {!cancelReason.trim() && (
+              <p className="order-api-message">Nhập lý do để xác nhận hủy đơn.</p>
+            )}
             {state.error && (
               <p className="order-api-message order-api-message--error" role="alert">
                 {state.error}
@@ -2036,7 +2063,7 @@ function OrderDetailView({ orderId }) {
                 disabled={state.busy || !cancelReason.trim()}
                 onClick={cancel}
               >
-                XÁC NHẬN HỦY ĐƠN
+                {state.busy ? 'ĐANG HỦY…' : 'XÁC NHẬN HỦY ĐƠN'}
               </button>
             </footer>
           </section>

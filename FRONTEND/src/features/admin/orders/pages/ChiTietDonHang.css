@@ -79,18 +79,32 @@
 
 .admin-order-detail .order-detail-tabs {
   --w-red: var(--color-brand-red, #e31e24);
-  border-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 2px solid #111;
+  background: #fff;
   padding-inline: 24px;
 }
 
 .admin-order-detail .order-detail-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   min-height: 42px;
+  padding: 12px 18px;
+  border: 0;
+  border-right: 1px solid #ddd;
+  border-bottom: 3px solid transparent;
+  background: #fff;
+  white-space: nowrap;
   cursor: pointer;
   color: #555;
 }
 
 .admin-order-detail .order-detail-tabs button[aria-current='page'] {
   color: #fff;
+  background: #111;
+  border-bottom-color: var(--w-red);
 }
 
 .admin-order-detail .order-detail-tabs button:focus-visible {
@@ -139,8 +153,15 @@
 }
 .order-action--confirm-cancel {
   color: #fff;
-  border-color: #ff979b !important;
-  background: #ff979b !important;
+  border-color: #b91c1c !important;
+  background: #b91c1c !important;
+}
+
+.order-action--confirm-cancel:disabled {
+  color: #555;
+  border-color: #ddd !important;
+  background: #eee !important;
+  cursor: not-allowed;
 }
 
 .order-detail-content {

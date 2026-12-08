@@ -22,6 +22,9 @@ public enum ErrorCode {
       "Chưa phát sinh nghiệp vụ hoặc thiếu, mâu thuẫn dữ liệu lịch sử để in xác nhận."),
   PRINT_PDF_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không tạo được PDF phiếu."),
 
+  REGISTRATION_MAIL_UNAVAILABLE(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "Hiện chưa gửi được mã OTP đăng ký. Vui lòng thử lại sau."),
   SYSTEM_MAINTENANCE(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bảo trì."),
 
   INVALID_DATA(HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ"),

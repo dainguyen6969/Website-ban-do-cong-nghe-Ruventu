@@ -950,7 +950,7 @@ public class SupplierRecallService {
                    AND LOWER(CONCAT_WS(
                      ' ', r.code, r.reason, r.notice_document,
                      d.ma_don_nhap, n.ten_nha_cung_cap
-                   )) LIKE LOWER(?)
+                   )) COLLATE utf8mb4_unicode_ci LIKE LOWER(?)
                 """;
 
     long count =
