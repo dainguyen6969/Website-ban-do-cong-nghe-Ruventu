@@ -39,8 +39,10 @@ const CheckoutPage = () => {
   const [placing, setPlacing] = useState(false);
   const [hasPendingAttempt, setHasPendingAttempt] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+  const [reviewedOrder, setReviewedOrder] = useState(null);
 
   const checkoutAttempt = useRef(null);
+  const reviewDialog = useRef(null);
   const placingRef = useRef(false);
   const GOONG_API_KEY = 'w6ddDpyabJSpcJXqsZB9FPLFv6dgaIrL9WfTYvAS';
 
@@ -146,6 +148,17 @@ const CheckoutPage = () => {
   const previewReady = cartReady && cartItemIds.length > 0;
 
   const previewData = preview?.signature === previewSignature ? preview.data : null;
+  const recipient = checkoutDraft.thong_tin_nguoi_nhan;
+  const reviewing = reviewedOrder?.draft === draftSignature &&
+    reviewedOrder?.quote === previewData &&
+    reviewedOrder?.email === formData.email.trim() &&
+    !hasPendingAttempt;
+
+  useEffect(() => {
+    const dialog = reviewDialog.current;
+    if (reviewing && !dialog.open) dialog.showModal();
+    if (!reviewing && dialog.open) dialog.close();
+  }, [reviewing]);
 
   const pricingStatusText =
     !cartReady && checkoutError
@@ -408,7 +421,7 @@ const CheckoutPage = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (confirmed) => {
     if (placingRef.current || promotionRemoving) return;
 
     const newErrors = {};
@@ -432,6 +445,18 @@ const CheckoutPage = () => {
     setErrors(newErrors);
     if (Object.keys(newErrors).length) return;
 
+    if (!checkoutAttempt.current) {
+      if (!previewData?.ma_xac_nhan_gia || previewLoading ||
+          previewData.co_the_thanh_toan === false || previewData.tong_thanh_toan == null) return;
+
+      if (!confirmed) {
+        setCheckoutError('');
+        setReviewedOrder({ draft: draftSignature, quote: previewData, email: formData.email.trim() });
+        return;
+      }
+      if (!reviewing) return;
+    }
+
     placingRef.current = true;
     setPlacing(true);
     setCheckoutError('');
@@ -452,10 +477,6 @@ const CheckoutPage = () => {
 
         payload = checkoutAttempt.current.body;
       } else {
-        if (!previewData || previewLoading || previewData.tong_thanh_toan == null) {
-          throw new Error('Vui lòng chờ tính lại tổng tiền.');
-        }
-
         payload = {
           ...checkoutDraft,
           ...priceConfirmation(previewData),
@@ -955,7 +976,7 @@ const CheckoutPage = () => {
             <button
               type="button"
               className="btn-confirm-order"
-              onClick={handlePlaceOrder}
+              onClick={() => handlePlaceOrder(false)}
               disabled={
                 placing ||
                 promotionRemoving ||
@@ -970,9 +991,7 @@ const CheckoutPage = () => {
                 ? (paymentMethod === 'CHUYEN_KHOAN' ? 'ĐANG TIẾN HÀNH...' : 'ĐANG ĐẶT HÀNG...')
                 : checkoutAttempt.current
                   ? 'THỬ LẠI YÊU CẦU'
-                  : paymentMethod === 'CHUYEN_KHOAN'
-                    ? 'TIẾN HÀNH THANH TOÁN →'
-                    : 'XÁC NHẬN ĐẶT HÀNG →'}
+                  : 'XEM LẠI ĐƠN HÀNG →'}
             </button>
           </div>
 
@@ -986,6 +1005,58 @@ const CheckoutPage = () => {
           </div>
         </div>
       </div>
+
+      <dialog
+        ref={reviewDialog}
+        className="checkout-review"
+        aria-labelledby="checkout-review-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!placingRef.current) setReviewedOrder(null);
+        }}
+      >
+        {reviewing && (
+          <>
+            <h2 id="checkout-review-title">Xác nhận đặt hàng</h2>
+            <p>{recipient.ten_nguoi_nhan} · {recipient.sdt_nguoi_nhan}</p>
+            {formData.email.trim() && <p>{formData.email.trim()}</p>}
+            <p>{recipient.dia_chi_giao_hang || 'Nhận tại cửa hàng'}</p>
+            <p>{paymentMethod === 'CHUYEN_KHOAN' ? 'Chuyển khoản' : 'Tiền mặt'}</p>
+            {checkoutDraft.ghi_chu && <p>Ghi chú: {checkoutDraft.ghi_chu}</p>}
+            <ul>
+              {previewData.san_pham?.map((item) => {
+                const product = cartItemsData.find((entry) => entry.phienBanId === item.phien_ban_id);
+                return (
+                  <li key={item.ma_dong}>
+                    {item.ten_san_pham || product?.tenSanPham || `Phiên bản #${item.phien_ban_id}`}
+                    {(item.ten_phien_ban || product?.tenPhienBan) && ` · ${item.ten_phien_ban || product.tenPhienBan}`}
+                    {' × '}{item.so_luong}
+                  </li>
+                );
+              })}
+            </ul>
+            <p>Phí giao hàng <strong>{formatPrice(previewData.phi_giao_hang)}</strong></p>
+            {Number(previewData.tien_giam_da_gom_vat) > 0 && (
+              <p>Giảm giá <strong>{formatPrice(previewData.tien_giam_da_gom_vat)}</strong></p>
+            )}
+            <p>Tổng thanh toán <strong>{formatPrice(previewData.tong_thanh_toan)}</strong></p>
+            {checkoutError && <p className="error-text" role="alert">{checkoutError}</p>}
+            <div className="checkout-review-actions">
+              <button type="button" disabled={placing} onClick={() => setReviewedOrder(null)}>
+                Quay lại chỉnh sửa
+              </button>
+              <button
+                type="button"
+                className="btn-confirm-order"
+                disabled={placing || previewLoading}
+                onClick={() => handlePlaceOrder(true)}
+              >
+                {placing ? 'ĐANG ĐẶT HÀNG...' : 'XÁC NHẬN ĐẶT HÀNG'}
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
 
       <Footer />
     </div>

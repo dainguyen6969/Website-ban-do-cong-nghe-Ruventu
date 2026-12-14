@@ -24,4 +24,7 @@ test('Checkout renders without accessing an uninitialized handler and disables s
   assert.match(html, /THÔNG TIN LIÊN HỆ/);
   assert.equal((html.match(/class="btn-confirm-order"/g) || []).length, 1);
   assert.match(html, /<button[^>]*class="btn-confirm-order"[^>]*disabled=""/);
+  assert.match(html, /XEM LẠI ĐƠN HÀNG/);
+  assert.match(html, /<dialog[^>]*aria-labelledby="checkout-review-title"/);
+  assert.doesNotMatch(html, /XÁC NHẬN ĐẶT HÀNG/);
 });

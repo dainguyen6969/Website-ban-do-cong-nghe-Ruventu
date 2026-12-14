@@ -521,3 +521,52 @@
   margin-top: 4px;
   accent-color: #111;
 }
+.checkout-review {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.checkout-review::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.checkout-review h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.checkout-review p {
+  margin: 4px 0;
+}
+
+.checkout-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.checkout-review-actions button {
+  flex: 1 1 12rem;
+  width: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: 6px;
+}
+
+.checkout-review-actions button:first-child {
+  border: 1px solid #ddd;
+  background: white;
+  color: #222;
+}
+
+.checkout-review-actions button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
